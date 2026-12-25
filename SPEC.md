@@ -225,6 +225,7 @@ Row cap: 20,000 quotes; at the cap the oldest closed quotes are purged first, an
 | `src/Quote/Repository`, `Status`, `TokenService` | F2 to F7 | guest, shop_manager |
 | `src/Request/*` | F2 | guest |
 | `src/Catalog/QuoteOnly` | F1 | guest, shop_manager |
+| `src/Settings` | F9 (read by F1, F2, F4, F7) | shop_manager, administrator (the Settings tab) |
 | `src/Frontend/ButtonAndList` | F1, F2 | guest |
 | `src/Order/Converter`, `ExpiryGuard` | F5, F6, F8 | guest, shop_manager |
 | `src/Mail/QuoteEmails` | F2, F4 | guest, shop_manager |
