@@ -31,8 +31,11 @@ test.describe.serial( 'Quotes screen', () => {
 		addQuote( 'Nora New', 'nora.screen@example.com' );
 		addQuote( 'Sam Sent', 'sam.screen@example.com', 'sent' );
 
-		await page.goto( '/wp-admin/admin.php' );
-		await page.locator( '#adminmenu a[href="admin.php?page=perfquote"]' ).click();
+		await page.goto( '/wp-admin/index.php' );
+		// WooCommerce → Quotes is in the menu; WooCommerce's own submenu may be a flyout, so follow its link.
+		const link = page.locator( '#adminmenu a[href="admin.php?page=perfquote"]' );
+		await expect( link ).toHaveCount( 1 );
+		await page.goto( '/wp-admin/' + ( await link.getAttribute( 'href' ) ) );
 		const table = page.locator( 'table.wp-list-table' );
 		await expect( table ).toContainText( 'nora.screen@example.com' );
 		await expect( table ).toContainText( 'sam.screen@example.com' );

@@ -34,7 +34,10 @@ class QuotesScreenTest extends WP_UnitTestCase {
 		$wpdb->query( 'DELETE FROM ' . Lifecycle::lines_table() );
 		$wpdb->query( 'DELETE FROM ' . Lifecycle::quotes_table() );
 		$this->repository = new Repository();
-		wp_set_current_user( self::factory()->user->create( array( 'role' => class_exists( 'WooCommerce' ) ? 'shop_manager' : 'administrator' ) ) );
+		// A shop manager: the store capability, nothing else (as StatusTest does).
+		$user = new \WP_User( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$user->add_cap( 'manage_woocommerce' );
+		wp_set_current_user( $user->ID );
 		set_current_screen( 'woocommerce_page_perfquote' );
 		$_GET = array( 'page' => 'perfquote' );
 	}
@@ -61,6 +64,15 @@ class QuotesScreenTest extends WP_UnitTestCase {
 		return $id;
 	}
 
+	private function priced_line( int $quantity, string $unit_price ): array {
+		return array(
+			'product_id' => 1,
+			'quantity'   => $quantity,
+			'name'       => 'A',
+			'unit_price' => $unit_price,
+		);
+	}
+
 	private function render( array $get = array() ): string {
 		$_GET     = array( 'page' => 'perfquote' ) + $get;
 		$_REQUEST = $_GET;
@@ -85,7 +97,7 @@ class QuotesScreenTest extends WP_UnitTestCase {
 		if ( ! function_exists( 'wc_price' ) ) {
 			$this->markTestSkipped( 'Needs WooCommerce for wc_price().' );
 		}
-		$this->add( 'Priced', 'priced@example.com', '2026-01-01 10:00:00', array(), array( array( 'product_id' => 1, 'quantity' => 2, 'name' => 'A', 'unit_price' => '12.50' ) ) );
+		$this->add( 'Priced', 'priced@example.com', '2026-01-01 10:00:00', array(), array( $this->priced_line( 2, '12.50' ) ) );
 		$html = $this->render();
 		$this->assertStringContainsString( '25.00', $html );
 	}
@@ -147,7 +159,7 @@ class QuotesScreenTest extends WP_UnitTestCase {
 
 	public function test_list_page_with_twenty_quotes_stays_within_the_query_budget() {
 		for ( $i = 1; $i <= 20; $i++ ) {
-			$this->add( 'Shopper ' . $i, "q{$i}@example.com", sprintf( '2026-02-%02d 10:00:00', $i ), array(), array( array( 'product_id' => 1, 'quantity' => 1, 'name' => 'A', 'unit_price' => '5.00' ) ) );
+			$this->add( 'Shopper ' . $i, "q{$i}@example.com", sprintf( '2026-02-%02d 10:00:00', $i ), array(), array( $this->priced_line( 1, '5.00' ) ) );
 		}
 		Settings::flush();
 		global $wpdb;
