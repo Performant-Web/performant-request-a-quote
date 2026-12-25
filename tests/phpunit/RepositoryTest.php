@@ -330,4 +330,20 @@ class RepositoryTest extends WP_UnitTestCase {
 		$this->assertFalse( $wpdb->suppress_errors );
 		$wpdb->show_errors( $shown );
 	}
+
+	public function test_totals_sums_priced_quotes_and_is_null_with_an_unpriced_line_in_one_query() {
+		global $wpdb;
+		$priced   = $this->repository->create( $this->quote(), array( $this->line( 7, 2 ) + array( 'unit_price' => '12.50' ), $this->line( 8 ) + array( 'unit_price' => '3.00' ) ) );
+		$unpriced = $this->repository->create( $this->quote(), array( $this->line( 7, 2 ) + array( 'unit_price' => '12.50' ), $this->line( 8 ) ) );
+		$empty    = $this->repository->create( $this->quote(), array() );
+
+		$before = $wpdb->num_queries;
+		$totals = $this->repository->totals( array( $priced, $unpriced, $empty ) );
+		$this->assertSame( 1, $wpdb->num_queries - $before );
+
+		$this->assertSame( 28.0, (float) $totals[ $priced ] );
+		$this->assertNull( $totals[ $unpriced ] );
+		$this->assertNull( $totals[ $empty ] );
+		$this->assertSame( array(), $this->repository->totals( array() ) );
+	}
 }
