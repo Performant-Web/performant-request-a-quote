@@ -8,6 +8,7 @@
 namespace Performant\RequestAQuote\Tests;
 
 use Performant\RequestAQuote\Lifecycle;
+use Performant\RequestAQuote\Mail\QuoteEmails;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Request\FormHandler;
 use Performant\RequestAQuote\Request\SpamGuard;
@@ -267,11 +268,14 @@ class RequestTest extends WP_UnitTestCase {
 		foreach ( $ids as $id ) {
 			clean_post_cache( $id ); // Products not loaded yet, as on a fresh request.
 		}
+		// SPEC §10: the budget excludes mail delivery, so the store's email is not part of the count.
+		remove_action( 'perfquote_request_created', array( QuoteEmails::class, 'on_request_created' ) );
 		$before = $wpdb->num_queries;
 		$start  = microtime( true );
 		$result = $handler->handle( $input, '1.2.3.4' );
 		$ms     = ( microtime( true ) - $start ) * 1000;
 		$count  = $wpdb->num_queries - $before;
+		add_action( 'perfquote_request_created', array( QuoteEmails::class, 'on_request_created' ), 10, 1 );
 		fwrite( STDERR, sprintf( "\nSending a 3-line request: %d queries, %.1f ms\n", $count, $ms ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 		$this->assertSame( 'sent', $result['status'] );
 		$this->assertLessThanOrEqual( 12, $count );

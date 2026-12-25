@@ -184,7 +184,7 @@ Everything below is free and complete: the free tier does the whole job from req
 | `Frontend\ButtonAndList` | "Add to quote" button, list in browser storage, quote page shortcode and block; loads assets only where used | QuoteOnly |
 | `Order\Converter` | Builds the WooCommerce order from a Sent quote: quoted line prices, address, tax and shipping recalculated, stock check; one order per quote (lock) | Repository, TokenService |
 | `Order\ExpiryGuard` | Refuses payment of an expired quote order; cancels and releases stock on expiry | Converter |
-| `Mail\QuoteEmails` | Two WooCommerce email classes (templates overridable by the theme) | Repository |
+| `Mail\QuoteEmails` | Two WooCommerce email classes (`Mail\NewRequestEmail` to the shop email, reply-to the shopper, no token or accept link; `Mail\QuoteReadyEmail` to the quote's email only, with the accept link the `perfquote_quote_sent` action passes), templates in `templates/emails/` overridable by the theme under `woocommerce/emails/`; a failed send sets the quote's `last_error` to `Email not sent: …`, a later successful send clears it | Repository, Settings |
 | `Privacy\Handlers` | Exporter, eraser and retention purge via CORE C13 | Repository |
 | `Admin\QuotesScreen` | List, editor, settings, actions, capability and nonce checks | Repository, Status |
 | `Accept\AcceptPage` | The public accept page and its form | TokenService, Converter |

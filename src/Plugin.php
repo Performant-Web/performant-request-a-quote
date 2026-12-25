@@ -54,10 +54,11 @@ final class Plugin {
 	}
 
 	/**
-	 * The components that need WooCommerce; the button only on the front end.
+	 * The components that need WooCommerce; the button only on the front end. The emails send from both.
 	 */
 	public static function register_woocommerce_parts(): void {
 		Catalog\QuoteOnly::register();
+		Mail\QuoteEmails::register();
 		if ( ! is_admin() ) {
 			Frontend\ButtonAndList::register();
 		}
