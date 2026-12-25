@@ -263,6 +263,18 @@ class Repository {
 	}
 
 	/**
+	 * Quotes for an email created at or after a time, newest first (Request\FormHandler's double-click check).
+	 *
+	 * @param string $email     Email.
+	 * @param string $since_gmt GMT datetime, 'Y-m-d H:i:s'.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function recent_by_email( string $email, string $since_gmt ): array {
+		$sql = 'SELECT id, note FROM ' . Lifecycle::quotes_table() . ' WHERE email = %s AND created_gmt >= %s ORDER BY id DESC LIMIT 5';
+		return $this->rows( $sql, array( $email, $since_gmt ) );
+	}
+
+	/**
 	 * Delete quotes and their lines.
 	 *
 	 * @param int[] $ids Quote ids.

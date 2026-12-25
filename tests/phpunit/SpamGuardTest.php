@@ -81,6 +81,12 @@ class SpamGuardTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->guard->check( $this->input(), 'new@example.com', '', 1800000000 ) );
 	}
 
+	public function test_seen_after_a_recorded_request() {
+		$this->assertFalse( $this->guard->seen( 'cy@example.com' ) );
+		$this->guard->record( 'Cy@Example.com', '' );
+		$this->assertTrue( $this->guard->seen( 'cy@example.com' ) );
+	}
+
 	public function test_rate_limit_ends_when_the_transient_expires() {
 		for ( $i = 0; $i < 5; $i++ ) {
 			$this->guard->record( 'ann@example.com', '' );
