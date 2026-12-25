@@ -250,6 +250,28 @@ class Repository {
 	}
 
 	/**
+	 * Totals of quotes' lines in one query: quote id => sum of quantity × unit price, or null when a line is
+	 * unpriced or the quote has no lines (the Quotes list).
+	 *
+	 * @param int[] $quote_ids Quote ids.
+	 * @return array<int,string|null>
+	 */
+	public function totals( array $quote_ids ): array {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $quote_ids ) ) ) );
+		if ( ! $ids ) {
+			return array();
+		}
+		$totals = array_fill_keys( $ids, null );
+		$in     = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$sql    = 'SELECT quote_id, SUM(quantity * unit_price) AS total, SUM(unit_price IS NULL) AS unpriced FROM '
+			. Lifecycle::lines_table() . " WHERE quote_id IN ({$in}) GROUP BY quote_id";
+		foreach ( $this->rows( $sql, $ids ) as $row ) {
+			$totals[ (int) $row['quote_id'] ] = (int) $row['unpriced'] > 0 || null === $row['total'] ? null : (string) $row['total'];
+		}
+		return $totals;
+	}
+
+	/**
 	 * Quote ids for an email address, by id ascending (privacy exporter and eraser).
 	 *
 	 * @param string $email  Email (case-insensitive by the table's collation).
