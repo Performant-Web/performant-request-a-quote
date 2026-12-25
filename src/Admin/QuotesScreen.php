@@ -13,7 +13,7 @@ use Performant\RequestAQuote\Settings;
 
 /**
  * One submenu under WooCommerce with a Quotes and a Settings tab. Routes by the `tab` and `quote` query args; the
- * editor and the Settings tab fill their routes in their own issues. Every entry point checks the capability first.
+ * editor (QuoteEditor) and the Settings tab fill their routes through actions. Every entry point checks the capability first.
  */
 class QuotesScreen {
 
@@ -29,6 +29,7 @@ class QuotesScreen {
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'add_menu' ), 60 );
+		QuoteEditor::register();
 	}
 
 	/**
@@ -111,7 +112,7 @@ class QuotesScreen {
 	}
 
 	/**
-	 * The editor's route; the editor issue fills it. Unknown ids say so.
+	 * The editor's route; QuoteEditor prints it. Unknown ids say so.
 	 *
 	 * @param int $id Quote id.
 	 */

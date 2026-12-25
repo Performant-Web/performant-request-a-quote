@@ -31,6 +31,9 @@ class WC_Product {
 	public function needs_shipping(): bool { return true; }
 	/** @return array<string,mixed> */
 	public function get_attributes( string $context = 'view' ): array { return array(); }
+	public function get_price( string $context = 'view' ): string { return ''; }
+	public function managing_stock(): bool { return false; }
+	public function get_stock_quantity( string $context = 'view' ): ?int { return null; }
 }
 
 class WC_Product_Variable extends WC_Product {
@@ -199,6 +202,8 @@ class WC_Order {
 	public function get_checkout_payment_url(): string { return ''; }
 	public function needs_payment(): bool { return false; }
 	public function get_billing_email(): string { return ''; }
+	public function get_edit_order_url(): string { return ''; }
+	public function get_order_number(): string { return ''; }
 }
 
 function wc_add_notice( string $message, string $type = 'success' ): void {}
@@ -227,3 +232,17 @@ class WC_Shipping {
 
 /** @param array<string,mixed> $field */
 function woocommerce_wp_checkbox( array $field ): void {}
+
+/**
+ * @param mixed      $number
+ * @param int|false  $dp
+ */
+function wc_format_decimal( $number, $dp = false, bool $trim_zeros = false ): string { return ''; }
+
+/** @param mixed $value */
+function wc_format_localized_decimal( $value ): string { return ''; }
+
+function wc_get_price_decimals(): int { return 2; }
+
+/** @param WC_Product|array<string,string> $variation */
+function wc_get_formatted_variation( $variation, bool $flat = false, bool $include_names = true, bool $skip_attributes_in_name = false ): string { return ''; }

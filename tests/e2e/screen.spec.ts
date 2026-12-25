@@ -50,4 +50,24 @@ test.describe.serial( 'Quotes screen', () => {
 		await expect( table ).toContainText( 'sam.screen@example.com' );
 		await expect( table ).not.toContainText( 'nora.screen@example.com' );
 	} );
+
+	// F4: the main flow of the editor.
+	test( 'a shop manager prices a New quote and sends it', async ( { page } ) => {
+		const { quote } = JSON.parse(
+			testsCli( 'wp eval-file wp-content/plugins/performant-request-a-quote/tests/e2e/fixtures/editor-setup.php' )
+		);
+		await page.goto( `/wp-admin/admin.php?page=perfquote&quote=${ quote }` );
+		const prices = page.locator( 'input.perfquote-price' );
+		await expect( prices ).toHaveCount( 2 );
+		await prices.nth( 0 ).fill( '12.50' );
+		await prices.nth( 1 ).fill( '4' );
+		await page.getByRole( 'button', { name: 'Send quote' } ).click();
+		await expect( page.locator( '.notice-success' ) ).toContainText( 'Quote sent to editor.screen@example.com.' );
+		await expect( page.locator( '.perfquote-status' ) ).toHaveText( 'Sent' );
+
+		await page.goto( '/wp-admin/admin.php?page=perfquote&s=editor.screen%40example.com' );
+		const row = page.locator( 'table.wp-list-table tbody tr', { hasText: 'editor.screen@example.com' } );
+		await expect( row ).toContainText( 'Sent' );
+	} );
 } );
+
