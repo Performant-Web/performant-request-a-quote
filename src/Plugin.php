@@ -39,9 +39,9 @@ final class Plugin {
 
 		// WooCommerce usually fires woocommerce_loaded before boot(); the hook covers a later load.
 		if ( did_action( 'woocommerce_loaded' ) ) {
-			Catalog\QuoteOnly::register();
+			self::register_woocommerce_parts();
 		} else {
-			add_action( 'woocommerce_loaded', array( Catalog\QuoteOnly::class, 'register' ) );
+			add_action( 'woocommerce_loaded', array( self::class, 'register_woocommerce_parts' ) );
 		}
 
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
@@ -51,6 +51,16 @@ final class Plugin {
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perfquote_loaded' );
+	}
+
+	/**
+	 * The components that need WooCommerce; the button only on the front end.
+	 */
+	public static function register_woocommerce_parts(): void {
+		Catalog\QuoteOnly::register();
+		if ( ! is_admin() ) {
+			Frontend\ButtonAndList::register();
+		}
 	}
 
 	/**

@@ -19,3 +19,4 @@ Performant Request a Quote is in development and not yet released.
 * In development.
 * Quote-only products and categories: price and Add to cart hidden, purchase blocked in the cart and the Store API.
 * Settings: one stored option with the defaults from the spec, checked on save; expiry and retention filters for developers.
+* Add to quote button on quote-only products (or every product, by setting) in product pages, shop loops and product blocks; the list is kept in the visitor's browser, with no request, no cookie and the same HTML for every visitor.
