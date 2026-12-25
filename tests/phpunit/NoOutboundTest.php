@@ -65,4 +65,30 @@ class NoOutboundTest extends WP_UnitTestCase {
 		$this->assertSame( 'refused', $this->request( array( 'form_token' => 'bad' ) )['status'] );
 		$this->assertSame( array(), $this->requests );
 	}
+
+	public function test_both_emails_send_nothing_off_the_site() {
+		reset_phpmailer_instance();
+		$id = ( new Repository() )->create(
+			array(
+				'name'  => 'Ada Lovelace',
+				'email' => 'outbound@example.com',
+			),
+			array(
+				array(
+					'product_id' => 101,
+					'quantity'   => 1,
+					'name'       => 'Outbound widget',
+					'unit_price' => '5.00',
+				),
+			)
+		);
+		$this->assertIsInt( $id );
+
+		do_action( 'perfquote_request_created', $id );
+		do_action( 'perfquote_quote_sent', $id, 'https://example.org/quote/' );
+
+		$this->assertCount( 2, tests_retrieve_phpmailer_instance()->mock_sent );
+		$this->assertSame( array(), $this->requests );
+		reset_phpmailer_instance();
+	}
 }
