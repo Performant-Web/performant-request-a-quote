@@ -155,7 +155,7 @@ final class AcceptPage {
 		if ( 'sent' !== $state || null === $quote ) {
 			return self::generic();
 		}
-		return '<div class="perfquote-accept">' . self::message() . AcceptView::quote( $quote ) . AcceptView::form( $quote, $token, self::nonce_action( $quote ) ) . '</div>';
+		return '<div class="perfquote-accept">' . AcceptView::message( self::$error ) . AcceptView::quote( $quote ) . AcceptView::form( $quote, $token, self::nonce_action( $quote ) ) . '</div>';
 	}
 
 	/**
@@ -293,47 +293,9 @@ final class AcceptPage {
 	private static function failure( WP_Error $error ): array {
 		$code = (string) $error->get_error_code();
 		return array(
-			'error' => self::text( $code, $error->get_error_data() ),
+			'error' => AcceptView::text( $code, $error->get_error_data() ),
 			'code'  => $code,
 		);
-	}
-
-	/**
-	 * The text for an error code.
-	 *
-	 * @param string $code Error code.
-	 * @param mixed  $data Short lines' names, for perfquote_short.
-	 */
-	public static function text( string $code, $data = null ): string {
-		if ( 'perfquote_short' === $code && is_array( $data ) && $data ) {
-			$lines = array();
-			foreach ( $data as $name ) {
-				/* translators: %s: product name. */
-				$lines[] = sprintf( __( '%s does not have enough stock left; please contact the store to change your quote.', 'performant-request-a-quote' ), (string) $name );
-			}
-			return implode( "\n", $lines );
-		}
-		$texts = array(
-			'perfquote_no_shipping' => __( 'This store does not ship to that address.', 'performant-request-a-quote' ),
-			'perfquote_in_progress' => __( 'Your order is being created. Please reload this page in a moment.', 'performant-request-a-quote' ),
-			'perfquote_not_sent'    => __( 'This quote is no longer available.', 'performant-request-a-quote' ),
-			'perfquote_expired'     => __( 'This quote is no longer available.', 'performant-request-a-quote' ),
-			'perfquote_unavailable' => __( 'This quote is no longer available.', 'performant-request-a-quote' ),
-			'perfquote_currency'    => __( 'This quote is no longer available.', 'performant-request-a-quote' ),
-		);
-		return $texts[ $code ] ?? __( 'We could not create your order, please try again or contact the store', 'performant-request-a-quote' );
-	}
-
-	/**
-	 * The error above the form: from a post on the page, or the code an admin-post redirect carried.
-	 */
-	private static function message(): string {
-		$text = self::$error;
-		if ( '' === $text && isset( $_GET['perfquote_error'] ) ) {
-			$code = sanitize_key( wp_unslash( $_GET['perfquote_error'] ) );
-			$text = 'invalid' === $code ? __( 'Please check your address.', 'performant-request-a-quote' ) : self::text( $code );
-		}
-		return '' === $text ? '' : '<div class="perfquote-result" role="alert"><p>' . nl2br( esc_html( $text ) ) . '</p></div>';
 	}
 
 	/**

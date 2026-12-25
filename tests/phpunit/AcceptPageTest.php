@@ -8,6 +8,7 @@
 namespace Performant\RequestAQuote\Tests;
 
 use Performant\RequestAQuote\Accept\AcceptPage;
+use Performant\RequestAQuote\Accept\AcceptView;
 use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Quote\TokenService;
@@ -208,6 +209,6 @@ class AcceptPageTest extends WP_UnitTestCase {
 	}
 
 	public function test_unknown_errors_get_the_f8_message() {
-		$this->assertSame( 'We could not create your order, please try again or contact the store', AcceptPage::text( 'perfquote_failed' ) );
+		$this->assertSame( 'We could not create your order, please try again or contact the store', AcceptView::text( 'perfquote_failed' ) );
 	}
 }

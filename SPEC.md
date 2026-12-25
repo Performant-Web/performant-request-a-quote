@@ -190,7 +190,7 @@ Everything below is free and complete: the free tier does the whole job from req
 | `Privacy\Handlers` | Exporter, eraser and retention purge via CORE C13 | Repository |
 | `Admin\QuotesScreen` | List, editor, settings, actions, capability and nonce checks | Repository, Status |
 | `Accept\AcceptPage` | The public accept page and its form | TokenService, Converter |
-| `Accept\AcceptView` | The accept page's HTML: the quote's lines at the quoted prices, note and expiry, and WooCommerce's address fields; decides nothing | Repository |
+| `Accept\AcceptView` | The accept page's HTML: the quote's lines at the quoted prices, note and expiry, WooCommerce's address fields and the refusal messages; decides nothing | Repository |
 | `Plugin\Bootstrap` | Requirement check, HPOS and block checkout declarations, loads each part only where needed | none |
 
 (14 components.)
