@@ -209,7 +209,7 @@ Everything below is free and complete: the free tier does the whole job from req
 | Quotes: number, status, name, email, note, created, sent, expires, token hash, order id, currency, prices-include-tax flag, shipping amount, store note, last error | custom table `{prefix}perfquote_quotes`; indexes on status, email, expires | none | yes |
 | Quote lines: quote id, product id, variation id, quantity, name snapshot, quoted unit price, stock snapshot | custom table `{prefix}perfquote_lines`, index on quote id | none | yes |
 | Settings (the five in F9) | one option `perfquote_settings`, autoload off | see F9 | yes |
-| Quote-only flag | product meta and term meta `_perfquote_only`, through WooCommerce CRUD | off | yes |
+| Quote-only flag | product meta and term meta `_perfquote_only` (`yes` = on), through WooCommerce CRUD; a variation follows its parent, a category's flag covers its subcategories' products | off | yes |
 | Order link | order meta `_perfquote_quote_id`, `_perfquote_expires` | none | no (orders are the store's records) |
 | Rate-limit counters | transients, 1 hour | none | expire |
 | Daily job | one WP-Cron event `perfquote_daily` | scheduled on activation | removed on deactivation |

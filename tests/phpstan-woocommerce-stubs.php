@@ -16,6 +16,10 @@ class WC_Product {
 	public function get_parent_id(): int { return 0; }
 	/** @param string|string[] $type */
 	public function is_type( $type ): bool { return false; }
+	/** @return mixed */
+	public function get_meta( string $key = '', bool $single = true, string $context = 'view' ) { return ''; }
+	/** @return int[] */
+	public function get_category_ids( string $context = 'view' ): array { return array(); }
 }
 
 class WC_Product_Variation extends WC_Product {}

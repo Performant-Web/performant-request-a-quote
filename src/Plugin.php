@@ -37,6 +37,13 @@ final class Plugin {
 			}
 		);
 
+		// WooCommerce usually fires woocommerce_loaded before boot(); the hook covers a later load.
+		if ( did_action( 'woocommerce_loaded' ) ) {
+			Catalog\QuoteOnly::register();
+		} else {
+			add_action( 'woocommerce_loaded', array( Catalog\QuoteOnly::class, 'register' ) );
+		}
+
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 
