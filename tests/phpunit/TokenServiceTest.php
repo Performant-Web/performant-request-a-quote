@@ -7,6 +7,7 @@
 
 namespace Performant\RequestAQuote\Tests;
 
+use Performant\RequestAQuote\Accept\AcceptPage;
 use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Quote\TokenService;
@@ -106,6 +107,20 @@ class TokenServiceTest extends WP_UnitTestCase {
 		$second = $this->tokens->issue( $id );
 		$this->assertNull( $this->tokens->find( $first ) );
 		$this->assertSame( $id, $this->tokens->find( $second )['id'] );
+	}
+
+	public function test_after_a_resend_the_old_link_renders_the_generic_page() {
+		$id = $this->quote_id();
+		$this->repository->update(
+			$id,
+			array(
+				'status'      => 'sent',
+				'expires_gmt' => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ),
+			)
+		);
+		$first = $this->tokens->issue( $id );
+		$this->tokens->issue( $id );
+		$this->assertSame( AcceptPage::generic(), AcceptPage::render( $first ) );
 	}
 
 	public function test_revoke_stops_the_current_token() {

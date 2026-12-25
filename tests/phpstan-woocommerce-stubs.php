@@ -109,7 +109,28 @@ class WC_Emails {
 class WooCommerce {
 	public function mailer(): WC_Emails { return new WC_Emails(); }
 	public function shipping(): WC_Shipping { return new WC_Shipping(); }
+	/** @var WC_Countries */
+	public $countries;
 }
+
+class WC_Countries {
+	public function get_base_country(): string { return ''; }
+	/** @return array<string,string> */
+	public function get_allowed_countries(): array { return array(); }
+	/** @return array<string,array<string,mixed>> */
+	public function get_address_fields( string $country = '', string $type = 'billing_' ): array { return array(); }
+}
+
+class WC_Validation {
+	public static function is_postcode( string $postcode, string $country ): bool { return true; }
+}
+
+/**
+ * @param array<string,mixed> $args
+ * @param mixed               $value
+ * @return string
+ */
+function woocommerce_form_field( string $key, array $args, $value = null ) { return ''; }
 
 function WC(): WooCommerce { return new WooCommerce(); }
 
@@ -176,6 +197,8 @@ class WC_Order {
 	public function get_status(): string { return ''; }
 	public function update_status( string $new_status, string $note = '' ): bool { return true; }
 	public function get_checkout_payment_url(): string { return ''; }
+	public function needs_payment(): bool { return false; }
+	public function get_billing_email(): string { return ''; }
 }
 
 function wc_add_notice( string $message, string $type = 'success' ): void {}
