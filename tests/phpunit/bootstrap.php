@@ -47,5 +47,7 @@ tests_add_filter(
 
 require $perfquote_tests_dir . '/includes/bootstrap.php';
 
+require_once __DIR__ . '/../fixtures/StoreFixture.php';
+
 // get_plugin_data() for the header tests.
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
