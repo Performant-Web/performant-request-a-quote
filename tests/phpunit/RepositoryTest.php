@@ -286,6 +286,31 @@ class RepositoryTest extends WP_UnitTestCase {
 		$this->assertSame( 5, $capped->count() );
 	}
 
+	public function test_due_to_expire_returns_sent_and_accepted_at_or_past_the_time_oldest_first() {
+		$make  = function ( string $status, ?int $offset ): int {
+			$id = $this->repository->create( $this->quote(), array() );
+			$this->repository->update(
+				$id,
+				array(
+					'status'      => $status,
+					'expires_gmt' => null === $offset ? null : gmdate( 'Y-m-d H:i:s', time() + $offset ),
+				)
+			);
+			return $id;
+		};
+		$now   = gmdate( 'Y-m-d H:i:s' );
+		$late  = $make( 'sent', -10 );
+		$early = $make( 'accepted', -100 );
+		$make( 'sent', 3600 );
+		$make( 'paid', -100 );
+		$make( 'new', -100 );
+		$make( 'sent', null );
+
+		$ids = array_map( 'intval', array_column( $this->repository->due_to_expire( $now, 10 ), 'id' ) );
+		$this->assertSame( array( $early, $late ), $ids );
+		$this->assertCount( 1, $this->repository->due_to_expire( $now, 1 ) );
+	}
+
 	public function test_a_missing_table_returns_nothing_and_prints_nothing() {
 		global $wpdb;
 		$shown = $wpdb->show_errors( true );
