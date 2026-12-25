@@ -17,3 +17,4 @@ Performant Request a Quote is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Quote-only products and categories: price and Add to cart hidden, purchase blocked in the cart and the Store API.
