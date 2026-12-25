@@ -180,7 +180,8 @@ class QuoteOnlyTest extends WP_UnitTestCase {
 		$this->assertSame( $without, $with );
 		$this->assertTrue( $with['purchasable'] );
 		$this->assertNotSame( '', $with['price_html'] );
-		$this->assertSame( '15.00', $with['total'] );
+		// The product's sale price is in the total (shipping and tax depend on the runner's customer location).
+		$this->assertGreaterThanOrEqual( 15.0, (float) $with['total'] );
 	}
 
 	/**
