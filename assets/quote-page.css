@@ -1,0 +1,35 @@
+/* The quote page: list, form and the hidden honeypot. */
+.perfquote-lines {
+	inline-size: 100%;
+	margin-block-end: 1em;
+}
+
+.perfquote-lines img {
+	vertical-align: middle;
+	margin-inline-end: 0.5em;
+}
+
+.perfquote-lines input[type="number"] {
+	inline-size: 6em;
+}
+
+.perfquote-field label {
+	display: block;
+}
+
+.perfquote-field input,
+.perfquote-field textarea {
+	inline-size: 100%;
+	max-inline-size: 32em;
+}
+
+.perfquote-trap {
+	position: absolute;
+	inset-inline-start: -9999px;
+	block-size: 1px;
+	overflow: hidden;
+}
+
+.perfquote-status:empty {
+	display: none;
+}

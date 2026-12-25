@@ -1,7 +1,7 @@
 <?php
 /**
  * Test-only: the quote lab's store with the simple and variable products quote-only and a quote page chosen,
- * for catalog.spec. `wp eval-file <this file>`; prints the product and page URLs as JSON.
+ * for catalog.spec and form.spec. `wp eval-file <this file>`; prints the product and page URLs as JSON.
  *
  * @package Performant\RequestAQuote
  */
@@ -28,6 +28,13 @@ $perfquote_page = $perfquote_page ? $perfquote_page->ID : wp_insert_post(
 		'post_status' => 'publish',
 		'post_title'  => 'Quote',
 		'post_name'   => 'perfquote-e2e-quote',
+	)
+);
+// The quote page block, for form.spec.
+wp_update_post(
+	array(
+		'ID'           => $perfquote_page,
+		'post_content' => '<!-- wp:performant-request-a-quote/quote-page /-->',
 	)
 );
 Settings::save(
