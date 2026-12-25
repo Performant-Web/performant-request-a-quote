@@ -83,7 +83,8 @@
 		} catch ( e ) {
 			return say( box, t.blocked );
 		}
-		say( box, t.added, btn.getAttribute( 'data-quote-url' ) );
+		// The link comes from the script's own data, not the page, so nothing in the DOM can become a URL.
+		say( box, t.added, t.url );
 	}
 
 	document.addEventListener( 'click', function ( e ) {

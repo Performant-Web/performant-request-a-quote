@@ -221,6 +221,7 @@ final class ButtonAndList {
 			self::HANDLE,
 			'perfquoteText',
 			array(
+				'url'     => esc_url_raw( Settings::quote_page_url() ),
 				'added'   => __( 'Added to your quote.', 'performant-request-a-quote' ),
 				'view'    => __( 'View quote', 'performant-request-a-quote' ),
 				'choose'  => __( 'Please choose product options first.', 'performant-request-a-quote' ),
