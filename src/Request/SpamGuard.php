@@ -75,6 +75,15 @@ final class SpamGuard {
 	}
 
 	/**
+	 * Whether a request from this email was stored within the rate-limit window. Read after check(), it costs no query.
+	 *
+	 * @param string $email Email on the request.
+	 */
+	public function seen( string $email ): bool {
+		return null !== $this->entry( $this->keys( $email, '' )[0] );
+	}
+
+	/**
 	 * The four refusal counts.
 	 *
 	 * @return array<string,int>
