@@ -20,6 +20,16 @@ class WC_Product {
 	public function get_meta( string $key = '', bool $single = true, string $context = 'view' ) { return ''; }
 	/** @return int[] */
 	public function get_category_ids( string $context = 'view' ): array { return array(); }
+	public function get_permalink(): string { return ''; }
+	/** @return array<string,mixed> */
+	public function get_attributes( string $context = 'view' ): array { return array(); }
+}
+
+class WC_Product_Variable extends WC_Product {
+	/** @return int[] */
+	public function get_children( string $context = 'view' ): array { return array(); }
+	/** @return array<string,string[]> */
+	public function get_variation_attributes(): array { return array(); }
 }
 
 class WC_Product_Variation extends WC_Product {}
@@ -29,6 +39,9 @@ class WC_Product_Variation extends WC_Product {}
  * @return WC_Product|null|false
  */
 function wc_get_product( $the_product = false ) { return false; }
+
+/** @param WC_Product|false $product */
+function wc_attribute_label( string $name, $product = false ): string { return ''; }
 
 function get_woocommerce_currency(): string { return ''; }
 

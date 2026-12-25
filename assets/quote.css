@@ -1,0 +1,22 @@
+/* Add to quote button and its notice. Logical properties only (P5). */
+.perfquote-button {
+	margin-block: 0.5em;
+}
+
+.perfquote-attr {
+	display: block;
+	margin-block-end: 0.5em;
+}
+
+.perfquote-notice {
+	display: block;
+	margin-block-start: 0.5em;
+}
+
+.perfquote-notice:empty {
+	display: none;
+}
+
+.perfquote-notice a {
+	margin-inline-start: 0.25em;
+}
