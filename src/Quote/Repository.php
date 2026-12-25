@@ -332,6 +332,26 @@ class Repository {
 	}
 
 	/**
+	 * Delete some lines of one quote; lines of other quotes are ignored.
+	 *
+	 * @param int   $quote_id Quote id.
+	 * @param int[] $line_ids Line ids.
+	 */
+	public function delete_lines( int $quote_id, array $line_ids ): bool {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $line_ids ) ) ) );
+		if ( ! $ids ) {
+			return true;
+		}
+		$in  = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$sql = $this->prepare( 'DELETE FROM ' . Lifecycle::lines_table() . " WHERE quote_id = %d AND id IN ({$in})", array_merge( array( $quote_id ), $ids ) );
+		return false !== $this->quiet(
+			static function ( \wpdb $wpdb ) use ( $sql ) {
+				return $wpdb->query( $sql );
+			}
+		);
+	}
+
+	/**
 	 * Number of quotes.
 	 */
 	public function count(): int {
