@@ -1,0 +1,16 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "performant-request-a-quote/quote-page",
+	"title": "Quote page",
+	"category": "woocommerce",
+	"icon": "clipboard",
+	"description": "The shopper's quote list and the request form.",
+	"keywords": [ "quote", "request" ],
+	"textdomain": "performant-request-a-quote",
+	"supports": {
+		"html": false,
+		"multiple": false
+	},
+	"editorScript": "file:./editor.js"
+}

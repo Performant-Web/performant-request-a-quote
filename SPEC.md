@@ -182,7 +182,8 @@ Everything below is free and complete: the free tier does the whole job from req
 | `Request\SpamGuard` | Honeypot, timing, signed token, rate limit (counters in short transients keyed by a salted hash) | none |
 | `Catalog\QuoteOnly` | Product and category flag; hides price and add to cart; blocks purchase | none |
 | `Catalog\QuoteOnlyFields` | Quote only checkbox on the product General tab and the category screens | QuoteOnly |
-| `Frontend\ButtonAndList` | "Add to quote" button, list in browser storage, quote page shortcode and block; loads assets only where used | QuoteOnly |
+| `Frontend\ButtonAndList` | "Add to quote" button, list in browser storage; loads assets only where used | QuoteOnly |
+| `Frontend\QuotePage` | Quote page block (`performant-request-a-quote/quote-page`) and `[perfquote_page]` shortcode: the list, the request form sent to the REST route, the no-JavaScript fallback (`?product=ID`, posted to `admin-post.php`, uncached), and the "Request a quote" page made on the first quote-only save in the admin; its own script and style, loaded only by the page | FormHandler, SpamGuard, Settings |
 | `Order\Converter` | Builds the WooCommerce order from a Sent quote: quoted line prices, address, tax and shipping recalculated, stock check; one order per quote (lock) | Repository, TokenService |
 | `Order\ExpiryGuard` | Refuses payment of an expired quote order; cancels and releases stock on expiry | Converter |
 | `Mail\QuoteEmails` | Two WooCommerce email classes (`Mail\NewRequestEmail` to the shop email, reply-to the shopper, no token or accept link; `Mail\QuoteReadyEmail` to the quote's email only, with the accept link the `perfquote_quote_sent` action passes), templates in `templates/emails/` overridable by the theme under `woocommerce/emails/`; a failed send sets the quote's `last_error` to `Email not sent: …`, a later successful send clears it | Repository, Settings |
@@ -228,6 +229,7 @@ Row cap: 20,000 quotes; at the cap the oldest closed quotes are purged first, an
 | `src/Catalog/QuoteOnly` | F1 | guest, shop_manager |
 | `src/Settings` | F9 (read by F1, F2, F4, F7) | shop_manager, administrator (the Settings tab) |
 | `src/Frontend/ButtonAndList` | F1, F2 | guest |
+| `src/Frontend/QuotePage` | F1, F2, §14 page creation | guest, shop_manager |
 | `src/Order/Converter`, `ExpiryGuard` | F5, F6, F8 | guest, shop_manager |
 | `src/Mail/QuoteEmails` | F2, F4 | guest, shop_manager |
 | `src/Privacy/Handlers` | F7 | administrator |
@@ -291,7 +293,7 @@ Edge cases to test: product deleted or price changed after sending; variation ou
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-- **Install:** creates two tables and one daily event; adds a "Request a quote" page only if the store accepts it on the Settings tab (nothing is created by default; the quote page is chosen or made on first use of the button).
+- **Install:** creates two tables and one daily event; adds a "Request a quote" page (with the quote page block) when a product or category is first saved as quote-only in the admin and no published quote page is chosen; nothing is created by default (provisional, #31).
 - **Upgrade:** v0.1 has no earlier release. Table changes go through CORE C12 versioned, idempotent migrations; a failed migration leaves the old version running and says so on our screen.
 - **Deactivate:** removes the daily event; buttons disappear; quotes, orders and links remain; links show "not available" until reactivated; expired quote orders stay pending until then.
 - **Uninstall:** removes both tables, `perfquote_settings`, flag meta and transients; with "keep data" ticked it removes nothing. Orders created from quotes stay (they are the store's records) and keep their meta.
