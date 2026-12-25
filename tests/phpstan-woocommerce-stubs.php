@@ -170,7 +170,14 @@ class WC_Order {
 	public function get_meta( string $key = "", bool $single = true, string $context = "view" ) { return ""; }
 	public function add_order_note( string $note ): int { return 0; }
 	public function delete( bool $force = false ): bool { return true; }
+	public function get_status(): string { return ''; }
+	public function update_status( string $new_status, string $note = '' ): bool { return true; }
+	public function get_checkout_payment_url(): string { return ''; }
 }
+
+function wc_add_notice( string $message, string $type = 'success' ): void {}
+
+function wc_print_notice( string $message, string $type = 'success' ): void {}
 
 /**
  * @param array<string,mixed> $args

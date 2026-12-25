@@ -275,6 +275,19 @@ class Repository {
 	}
 
 	/**
+	 * Sent and Accepted quotes whose expiry has come, oldest expiry first (Order\ExpiryGuard's daily run).
+	 *
+	 * @param string $now_gmt GMT datetime, 'Y-m-d H:i:s'.
+	 * @param int    $limit   Most rows to return.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function due_to_expire( string $now_gmt, int $limit ): array {
+		$sql = 'SELECT * FROM ' . Lifecycle::quotes_table()
+			. " WHERE status IN ('sent','accepted') AND expires_gmt IS NOT NULL AND expires_gmt <= %s ORDER BY expires_gmt ASC, id ASC LIMIT %d";
+		return $this->rows( $sql, array( $now_gmt, max( 0, $limit ) ) );
+	}
+
+	/**
 	 * Delete quotes and their lines.
 	 *
 	 * @param int[] $ids Quote ids.
