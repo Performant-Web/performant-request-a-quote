@@ -8,6 +8,7 @@
 
 namespace Performant\RequestAQuote\Frontend;
 
+use Performant\RequestAQuote\Accept\AcceptPage;
 use Performant\RequestAQuote\Catalog\QuoteOnly;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Request\FormHandler;
@@ -70,6 +71,10 @@ final class QuotePage {
 	 * The list region, the empty-list text for browsers without JavaScript, and the form.
 	 */
 	public static function render(): string {
+		if ( isset( $_GET[ AcceptPage::QUERY ] ) ) {
+			wp_enqueue_style( self::HANDLE, plugins_url( 'assets/quote-page.css', PERFQUOTE_FILE ), array(), PERFQUOTE_VERSION );
+			return AcceptPage::render( AcceptPage::token() );
+		}
 		self::enqueue();
 
 		$guard   = new SpamGuard();

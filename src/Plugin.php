@@ -68,6 +68,7 @@ final class Plugin {
 			Frontend\ButtonAndList::register();
 		}
 		Frontend\QuotePage::register();
+		Accept\AcceptPage::register();
 	}
 
 	/**

@@ -33,3 +33,8 @@
 .perfquote-status:empty {
 	display: none;
 }
+
+/* The accept page: shipping fields only when "Ship to a different address?" is ticked. */
+.perfquote-accept-form p:has(> label > .perfquote-ship-toggle:not(:checked)) + .perfquote-shipping {
+	display: none;
+}
