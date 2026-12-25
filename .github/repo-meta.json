@@ -1,0 +1,12 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "Shoppers ask for a price; you answer with prices and an expiry, and they accept and pay through normal WooCommerce checkout.",
+	"homepage": "https://performantweb.com/plugins/request-a-quote",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"woocommerce",
+		"request-a-quote",
+		"b2b"
+	]
+}
