@@ -10,6 +10,7 @@
  *   callback in our plugin's folder;
  * - `admin_post`: the same for `admin_post_*` and `admin_post_nopriv_*`;
  * - `rest`: the REST routes under `/performant-quote/` or with a callback in our plugin's folder;
+ * - `counts`: row counts of the quotes table and the options table;
  * - `nonce`: with `?nonce_for=<action>`, the current user's nonce for that action, so the spec can
  *   send a valid nonce from a user who lacks the capability.
  *
@@ -85,7 +86,8 @@ function perfquote_e2e_our_hooks( array $prefixes ): array {
 function perfquote_e2e_our_routes(): array {
 	$found = array();
 	foreach ( rest_get_server()->get_routes() as $route => $endpoints ) {
-		$ours = str_starts_with( $route, '/performant-quote/' );
+		// The bare namespace route is WordPress's own index, with no callback of ours.
+		$ours = str_starts_with( $route, '/performant-quote/' ) && '/performant-quote/v1' !== $route;
 		foreach ( $endpoints as $endpoint ) {
 			foreach ( array( 'callback', 'permission_callback' ) as $key ) {
 				$ours = $ours || ( isset( $endpoint[ $key ] ) && perfquote_e2e_is_ours( $endpoint[ $key ] ) );
@@ -95,7 +97,25 @@ function perfquote_e2e_our_routes(): array {
 			$found[] = $route;
 		}
 	}
+	sort( $found );
 	return $found;
+}
+
+/**
+ * Row counts of our quotes table and the options table, so the spec can show a public route wrote nothing.
+ *
+ * @return array{quotes:int,options:int}
+ */
+function perfquote_e2e_counts(): array {
+	global $wpdb;
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- test-only, read only.
+	$quotes = $wpdb->get_var( 'SELECT COUNT(*) FROM ' . $wpdb->prefix . 'perfquote_quotes' );
+	$opts   = $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" );
+	// phpcs:enable
+	return array(
+		'quotes'  => (int) $quotes,
+		'options' => (int) $opts,
+	);
 }
 
 add_action(
@@ -108,6 +128,7 @@ add_action(
 				'ajax'       => perfquote_e2e_our_hooks( array( 'wp_ajax_', 'wp_ajax_nopriv_' ) ),
 				'admin_post' => perfquote_e2e_our_hooks( array( 'admin_post_', 'admin_post_nopriv_' ) ),
 				'rest'       => perfquote_e2e_our_routes(),
+				'counts'     => perfquote_e2e_counts(),
 				'nonce'      => '' === $nonce_for ? '' : wp_create_nonce( $nonce_for ),
 			)
 		);

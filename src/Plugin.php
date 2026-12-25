@@ -30,6 +30,13 @@ final class Plugin {
 
 		Lifecycle::register();
 
+		add_action(
+			'rest_api_init',
+			static function () {
+				( new Request\FormHandler( new Quote\Repository(), new Request\SpamGuard() ) )->register_routes();
+			}
+		);
+
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 

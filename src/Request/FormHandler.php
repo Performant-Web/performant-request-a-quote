@@ -16,13 +16,14 @@ use Performant\RequestAQuote\Quote\Repository;
  */
 final class FormHandler {
 
-	const NAME_MAX     = 200;
-	const EMAIL_MAX    = 100;
-	const NOTE_MAX     = 2000;
-	const LINES_MAX    = 100;
-	const QUANTITY_MAX = 9999;
-	const REPEAT_SECS  = 10;
-	const UNSUPPORTED  = array( 'subscription', 'variable-subscription', 'composite' );
+	const NAME_MAX       = 200;
+	const EMAIL_MAX      = 100;
+	const NOTE_MAX       = 2000;
+	const LINES_MAX      = 100;
+	const QUANTITY_MAX   = 9999;
+	const REPEAT_SECS    = 10;
+	const REST_NAMESPACE = 'performant-quote/v1';
+	const UNSUPPORTED    = array( 'subscription', 'variable-subscription', 'composite' );
 
 	/**
 	 * Where quotes are stored.
@@ -81,6 +82,140 @@ final class FormHandler {
 			return $this->result( 'sent', __( 'Request sent', 'performant-request-a-quote' ), $dropped );
 		}
 		return $this->store( $fields, $kept, $dropped, $ip );
+	}
+
+	/**
+	 * Register the two public routes (SPEC §9 Hooks and REST). Public by design: the form is protected by the
+	 * spam checks, and the only thing it can create is a New quote.
+	 */
+	public function register_routes(): void {
+		$ns = self::REST_NAMESPACE;
+		register_rest_route(
+			$ns,
+			'/token',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'rest_token' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/request',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'rest_request' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'name'       => array(
+						'type'     => 'string',
+						'required' => true,
+					),
+					'email'      => array(
+						'type'     => 'string',
+						'required' => true,
+					),
+					'note'       => array(
+						'type'    => 'string',
+						'default' => '',
+					),
+					'form_token' => array(
+						'type'     => 'string',
+						'required' => true,
+					),
+					'lines'      => array(
+						'type'     => 'array',
+						'required' => true,
+						'maxItems' => self::LINES_MAX,
+						'items'    => array(
+							'type'       => 'object',
+							'properties' => array(
+								'product_id'   => array(
+									'type'    => 'integer',
+									'minimum' => 1,
+								),
+								'variation_id' => array(
+									'type'    => 'integer',
+									'minimum' => 0,
+									'default' => 0,
+								),
+								'quantity'     => array(
+									'type'    => 'integer',
+									'minimum' => 1,
+									'maximum' => self::QUANTITY_MAX,
+								),
+							),
+							'required'   => array( 'product_id', 'quantity' ),
+						),
+					),
+				),
+			)
+		);
+		add_filter( 'rest_post_dispatch', array( $this, 'no_store' ), 10, 3 );
+	}
+
+	/**
+	 * GET token: a signed form token and the honeypot field name. Stores nothing.
+	 */
+	public function rest_token(): \WP_REST_Response {
+		return new \WP_REST_Response(
+			array(
+				'token'    => $this->guard->issue_token(),
+				'honeypot' => $this->guard->honeypot_name(),
+			)
+		);
+	}
+
+	/**
+	 * POST request: run the form and map the result to HTTP. Nothing about the stored quote is returned.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function rest_request( \WP_REST_Request $request ) {
+		$result = $this->handle( (array) $request->get_params() );
+		$status = $result['status'];
+		if ( 'sent' === $status ) {
+			return new \WP_REST_Response(
+				array(
+					'message' => $result['message'],
+					'dropped' => $result['dropped'],
+				),
+				201
+			);
+		}
+		$map  = array(
+			'invalid' => array( 'perfquote_invalid', 400 ),
+			'empty'   => array( 'perfquote_empty', 400 ),
+			'refused' => array( 'perfquote_not_sent', 400 ),
+			'full'    => array( 'perfquote_full', 503 ),
+		);
+		$spec = $map[ $status ] ?? array( 'perfquote_error', 500 );
+		$data = array(
+			'status'  => $spec[1],
+			'dropped' => $result['dropped'],
+		);
+		if ( isset( $result['field'] ) ) {
+			$data['field'] = $result['field'];
+		}
+		return new \WP_Error( $spec[0], $result['message'], $data );
+	}
+
+	/**
+	 * Keep a page cache from storing any response of the two routes.
+	 *
+	 * @param \WP_HTTP_Response $response Response.
+	 * @param \WP_REST_Server   $server   Server.
+	 * @param \WP_REST_Request  $request  Request.
+	 * @return \WP_HTTP_Response
+	 */
+	public function no_store( $response, $server, $request ) {
+		unset( $server );
+		if ( 0 === strpos( $request->get_route(), '/' . self::REST_NAMESPACE . '/' ) ) {
+			$response->header( 'Cache-Control', 'no-store, private' );
+			$response->header( 'X-Robots-Tag', 'noindex' );
+		}
+		return $response;
 	}
 
 	/**
