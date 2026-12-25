@@ -58,6 +58,9 @@ final class Plugin {
 	 */
 	public static function register_woocommerce_parts(): void {
 		Catalog\QuoteOnly::register();
+		if ( is_admin() ) {
+			Catalog\QuoteOnlyFields::register();
+		}
 		Mail\QuoteEmails::register();
 		Order\ExpiryGuard::register();
 		if ( ! is_admin() ) {

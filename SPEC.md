@@ -181,6 +181,7 @@ Everything below is free and complete: the free tier does the whole job from req
 | `Request\FormHandler` | Validates and stores a request, runs the spam checks, triggers emails | Repository, SpamGuard |
 | `Request\SpamGuard` | Honeypot, timing, signed token, rate limit (counters in short transients keyed by a salted hash) | none |
 | `Catalog\QuoteOnly` | Product and category flag; hides price and add to cart; blocks purchase | none |
+| `Catalog\QuoteOnlyFields` | Quote only checkbox on the product General tab and the category screens | QuoteOnly |
 | `Frontend\ButtonAndList` | "Add to quote" button, list in browser storage, quote page shortcode and block; loads assets only where used | QuoteOnly |
 | `Order\Converter` | Builds the WooCommerce order from a Sent quote: quoted line prices, address, tax and shipping recalculated, stock check; one order per quote (lock) | Repository, TokenService |
 | `Order\ExpiryGuard` | Refuses payment of an expired quote order; cancels and releases stock on expiry | Converter |

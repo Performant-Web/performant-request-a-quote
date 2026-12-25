@@ -23,6 +23,9 @@ class WC_Product {
 	/** @return int[] */
 	public function get_category_ids( string $context = 'view' ): array { return array(); }
 	public function get_permalink(): string { return ''; }
+	/** @param mixed $value */
+	public function update_meta_data( string $key, $value, int $meta_id = 0 ): void {}
+	public function delete_meta_data( string $key ): void {}
 	public function is_in_stock(): bool { return true; }
 	public function has_enough_stock( int $quantity ): bool { return true; }
 	public function needs_shipping(): bool { return true; }
@@ -198,3 +201,6 @@ class WC_Shipping {
 	 */
 	public function calculate_shipping_for_package( array $package = array() ): array { return array(); }
 }
+
+/** @param array<string,mixed> $field */
+function woocommerce_wp_checkbox( array $field ): void {}
