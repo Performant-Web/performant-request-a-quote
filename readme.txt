@@ -21,3 +21,4 @@ Performant Request a Quote is in development and not yet released.
 * Settings: one stored option with the defaults from the spec, checked on save; expiry and retention filters for developers.
 * Add to quote button on quote-only products (or every product, by setting) in product pages, shop loops and product blocks; the list is kept in the visitor's browser, with no request, no cookie and the same HTML for every visitor.
 * Emails: "New quote request" to the store and "Your quote" to the shopper, as WooCommerce emails (WooCommerce → Settings → Emails; templates can be overridden by the theme). A failed send is recorded on the quote as "Email not sent".
+* Quote to order: a Sent quote becomes one pending WooCommerce order at the quoted prices, with tax and shipping worked out by WooCommerce; accepting twice gives one order.

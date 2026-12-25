@@ -45,6 +45,27 @@ final class QuoteOnly {
 	private static array $memo = array();
 
 	/**
+	 * How many times suspend() was called without resume().
+	 *
+	 * @var int
+	 */
+	private static int $suspended = 0;
+
+	/**
+	 * Let quote-only products be purchasable while the order converter builds an order (SPEC §9).
+	 */
+	public static function suspend(): void {
+		++self::$suspended;
+	}
+
+	/**
+	 * End one suspend().
+	 */
+	public static function resume(): void {
+		self::$suspended = max( 0, self::$suspended - 1 );
+	}
+
+	/**
 	 * Attach the filters.
 	 */
 	public static function register(): void {
@@ -172,7 +193,22 @@ final class QuoteOnly {
 	 * @param mixed $product The filter's argument.
 	 */
 	private static function applies( $product ): bool {
-		return $product instanceof WC_Product && self::is_quote_only( $product );
+		return $product instanceof WC_Product && self::is_quote_only( $product ) && ! self::bypassed();
+	}
+
+	/**
+	 * Whether quote-only products are bought normally right now: the converter is running, or this is the
+	 * order-pay page of an order made from a quote (F6). Orders without our meta change nothing (Must never 9).
+	 */
+	private static function bypassed(): bool {
+		if ( self::$suspended > 0 ) {
+			return true;
+		}
+		if ( ! function_exists( 'is_checkout_pay_page' ) || ! is_checkout_pay_page() ) {
+			return false;
+		}
+		$order = wc_get_order( absint( get_query_var( 'order-pay' ) ) );
+		return $order && '' !== (string) $order->get_meta( '_perfquote_quote_id' );
 	}
 
 	/**

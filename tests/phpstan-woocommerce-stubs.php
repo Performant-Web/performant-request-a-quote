@@ -14,6 +14,8 @@ class WC_Product {
 	public function get_status(): string { return ''; }
 	public function get_type(): string { return ''; }
 	public function get_parent_id(): int { return 0; }
+	/** @return array<string,string> */
+	public function get_variation_attributes(): array { return array(); }
 	/** @param string|string[] $type */
 	public function is_type( $type ): bool { return false; }
 	/** @return mixed */
@@ -21,6 +23,9 @@ class WC_Product {
 	/** @return int[] */
 	public function get_category_ids( string $context = 'view' ): array { return array(); }
 	public function get_permalink(): string { return ''; }
+	public function is_in_stock(): bool { return true; }
+	public function has_enough_stock( int $quantity ): bool { return true; }
+	public function needs_shipping(): bool { return true; }
 	/** @return array<string,mixed> */
 	public function get_attributes( string $context = 'view' ): array { return array(); }
 }
@@ -100,6 +105,7 @@ class WC_Emails {
 
 class WooCommerce {
 	public function mailer(): WC_Emails { return new WC_Emails(); }
+	public function shipping(): WC_Shipping { return new WC_Shipping(); }
 }
 
 function WC(): WooCommerce { return new WooCommerce(); }
@@ -112,3 +118,76 @@ function wc_price( $price, array $args = array() ): string { return ''; }
 
 /** @param array<string,mixed> $args */
 function wc_get_template_html( string $template_name, array $args = array(), string $template_path = '', string $default_path = '' ): string { return ''; }
+
+class WC_Shipping_Rate {
+	public function get_cost(): string { return ''; }
+}
+
+class WC_Order_Item {
+	/** @return mixed */
+	public function get_total() { return 0; }
+	/** @return mixed */
+	public function get_subtotal() { return 0; }
+	public function get_quantity(): int { return 0; }
+	/** @return WC_Product|false */
+	public function get_product() { return false; }
+}
+
+class WC_Order_Item_Product extends WC_Order_Item {
+	public function set_product( WC_Product $product ): void {}
+	public function set_quantity( int $value ): void {}
+	/** @param array<string,string> $value */
+	public function set_variation( array $value ): void {}
+	/** @param mixed $value */
+	public function set_subtotal( $value ): void {}
+	/** @param mixed $value */
+	public function set_total( $value ): void {}
+}
+
+class WC_Order_Item_Shipping extends WC_Order_Item {
+	public function set_method_title( string $title ): void {}
+	/** @param mixed $total */
+	public function set_total( $total ): void {}
+	public function set_shipping_rate( WC_Shipping_Rate $rate ): void {}
+}
+
+class WC_Order {
+	public function get_id(): int { return 0; }
+	public function set_currency( string $currency ): void {}
+	public function set_prices_include_tax( bool $value ): void {}
+	/** @param array<string,string> $address */
+	public function set_address( array $address, string $type = 'billing' ): void {}
+	/** @param array<string,mixed> $args */
+	public function add_product( $product, int $qty = 1, array $args = array() ): int { return 0; }
+	public function add_item( WC_Order_Item $item ): int|false { return 0; }
+	/** @return WC_Order_Item[] */
+	public function get_items( string $types = 'line_item' ): array { return array(); }
+	public function calculate_totals( bool $and_taxes = true ): float { return 0.0; }
+	/** @param mixed $value */
+	public function update_meta_data( string $key, $value ): void {}
+	public function save(): int { return 0; }
+	/** @return mixed */
+	public function get_meta( string $key = "", bool $single = true, string $context = "view" ) { return ""; }
+	public function add_order_note( string $note ): int { return 0; }
+	public function delete( bool $force = false ): bool { return true; }
+}
+
+/**
+ * @param array<string,mixed> $args
+ * @return WC_Order|WP_Error
+ */
+function wc_create_order( array $args = array() ) { return new WC_Order(); }
+
+/** @return WC_Order|false */
+function wc_get_order( $the_order = false ) { return false; }
+
+/** @param array<string,mixed> $args */
+function wc_get_price_excluding_tax( WC_Product $product, array $args = array() ): float { return 0.0; }
+
+class WC_Shipping {
+	/**
+	 * @param array<string,mixed> $package
+	 * @return array<string,mixed>
+	 */
+	public function calculate_shipping_for_package( array $package = array() ): array { return array(); }
+}

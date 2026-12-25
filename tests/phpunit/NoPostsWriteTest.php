@@ -75,4 +75,27 @@ class NoPostsWriteTest extends WP_UnitTestCase {
 
 		$this->assertSame( $before, $this->counts() );
 	}
+
+	/**
+	 * Converting a quote writes no quote row to the posts table; the order is reachable through WooCommerce.
+	 *
+	 * @dataProvider hpos
+	 *
+	 * @param string $hpos The HPOS setting.
+	 */
+	public function test_converting_writes_no_quote_post( string $hpos ) {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active.' );
+		}
+		update_option( 'woocommerce_custom_orders_table_enabled', $hpos );
+		$repository = new Repository();
+		$id         = QuoteFixture::create( 1, 'sent', array( 'expires_gmt' => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ) ) );
+		$lines      = $repository->lines( $id );
+		$repository->update_lines( $id, array( $lines[0]['id'] => array( 'unit_price' => '10.00' ) ) );
+		$address = StoreFixture::address( 'us' );
+		$order   = ( new \Performant\RequestAQuote\Order\Converter( $repository ) )->convert( $id, $address, $address );
+		$this->assertNotWPError( $order );
+		$this->assertSame( $order->get_id(), wc_get_order( $order->get_id() )->get_id() );
+		$this->assertSame( 0, (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM {$GLOBALS['wpdb']->posts} WHERE post_type LIKE 'perfquote%'" ) ); // phpcs:ignore WordPress.DB
+	}
 }
