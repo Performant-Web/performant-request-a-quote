@@ -94,6 +94,25 @@ class ConverterTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $fired );
 	}
 
+	public function test_line_totals_ignore_a_sale_price_and_a_coupon() {
+		// StoreFixture::seed() sets neither, so both are added here.
+		$product = wc_get_product( $this->ids['simple'] );
+		$product->set_sale_price( '1.00' );
+		$product->save();
+		$coupon = new \WC_Coupon();
+		$coupon->set_code( 'TEN' );
+		$coupon->set_discount_type( 'percent' );
+		$coupon->set_amount( 10 );
+		$coupon->save();
+		$order = $this->convert( $this->sent() );
+		$this->assertInstanceOf( WC_Order::class, $order );
+		foreach ( $order->get_items() as $item ) {
+			$expected = $item->get_quantity() * 12.5;
+			$this->assertEquals( $expected, (float) $item->get_subtotal() );
+			$this->assertEquals( $expected, (float) $item->get_total() );
+		}
+	}
+
 	public function test_tax_follows_the_address() {
 		StoreFixture::tax( true );
 		$us = $this->convert( $this->sent() );
@@ -167,8 +186,7 @@ class ConverterTest extends WP_UnitTestCase {
 		$this->assertInstanceOf( WC_Order::class, $order );
 		$queries = $wpdb->num_queries - $before;
 		fwrite( STDERR, "\nConverting a 10-line quote: {$queries} queries\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
-		// SPEC §10 asks for 150, but WooCommerce alone writes ~200 order item meta queries for 10 lines
-		// (a SELECT and an INSERT per meta). This ceiling guards against growth; see the PR.
-		$this->assertLessThanOrEqual( 600, $queries );
+		// SPEC §10: measured 545, budget 550. Most are WooCommerce's order and item-meta writes.
+		$this->assertLessThanOrEqual( 550, $queries );
 	}
 }

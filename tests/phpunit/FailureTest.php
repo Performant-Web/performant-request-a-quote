@@ -31,22 +31,28 @@ class FailureTest extends WP_UnitTestCase {
 		$lines = $repo->lines( $id );
 		$repo->update_lines( $id, array( $lines[0]['id'] => array( 'unit_price' => '10.00' ) ) );
 
-		$calls   = 0;
-		$thrower = static function () use ( &$calls ) {
-			// The first save creates the order; throw on the next, with the order half built.
-			if ( ++$calls > 1 ) {
-				throw new RuntimeException( 'boom from a hook' );
-			}
+		$any    = array(
+			'limit'  => -1,
+			'return' => 'ids',
+			'status' => 'any',
+		);
+		$before = count( wc_get_orders( $any ) );
+		// WC_Order::save() swallows a throw from its own hooks, so throw where nothing catches it:
+		// after the order is saved, while the note is added.
+		$thrower = static function () {
+			throw new RuntimeException( 'boom from a hook' );
 		};
-		add_action( 'woocommerce_before_order_object_save', $thrower );
+		add_action( 'woocommerce_order_note_added', $thrower );
 		$address = StoreFixture::address( 'us' );
 		$result  = ( new Converter( $repo ) )->convert( $id, $address, $address );
-		remove_action( 'woocommerce_before_order_object_save', $thrower );
+		remove_action( 'woocommerce_order_note_added', $thrower );
 
 		$this->assertWPError( $result );
-		$this->assertSame( array(), wc_get_orders( array( 'meta_key' => '_perfquote_quote_id' ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+		$ours = wc_get_orders( $any + array( 'created_via' => 'perfquote' ) );
+		$this->assertSame( array(), $ours );
+		$this->assertSame( $before, count( wc_get_orders( $any ) ) );
 		$quote = $repo->get( $id );
 		$this->assertSame( 'sent', $quote['status'] );
-		$this->assertNotSame( '', (string) $quote['last_error'] );
+		$this->assertStringContainsString( 'boom from a hook', (string) $quote['last_error'] );
 	}
 }
