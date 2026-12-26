@@ -2,13 +2,13 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 // Org pain suite, menus (QUALITY §3, SPEC §9): the admin menu with the plugin active differs
-// from the menu without it by exactly the entries SPEC §9 declares, none until the plugin has its
-// screen: the PR that adds it puts its entry in OURS. Entries are compared by link, so update counts and other badges in their labels don't matter.
+// from the menu without it by exactly the entries SPEC §9 declares, the one WooCommerce → Quotes. Entries are compared by link, so update counts and other badges in their labels don't matter.
 const PLUGIN = 'performant-request-a-quote/performant-request-a-quote';
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+// WooCommerce → Quotes (SPEC §9), added by #51.
+const OURS: Entry[] = [ { key: 'admin.php?page=wc-admin → admin.php?page=perfquote', label: 'Quotes' } ];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );

@@ -36,9 +36,10 @@ class QuoteEmails {
 	private static $instances = array();
 
 	/**
-	 * Our two classes next to WooCommerce's, where emails are listed or edited (the admin and the REST API).
-	 * Not on a front-end page: WooCommerce builds its mailer there too, and each email reads its settings
-	 * option, which would break the +0 queries budget (SPEC §10). A send builds the email it needs.
+	 * Our two classes next to WooCommerce's, where emails are listed or edited (WooCommerce's settings screen and
+	 * the REST API). Not on a front-end page or any other admin screen: WooCommerce builds its mailer there too,
+	 * and each email reads its settings option, which would break the +0 queries budget (SPEC §10). A send builds
+	 * the email it needs.
 	 *
 	 * @param mixed $classes Email classes by key.
 	 * @return array<string,mixed>
@@ -137,9 +138,11 @@ class QuoteEmails {
 	}
 
 	/**
-	 * Whether this request may list or edit emails. Not WP-CLI: it renders front-end pages too (wp profile).
+	 * Whether this request may list or edit emails: WooCommerce's settings screen (where the Emails tab lists and
+	 * saves them) or REST. Not WP-CLI: it renders front-end pages too (wp profile).
 	 */
 	private static function listed_here(): bool {
-		return is_admin() || wp_is_serving_rest_request();
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which screen this is.
+		return ( is_admin() && 'wc-settings' === $page ) || wp_is_serving_rest_request();
 	}
 }

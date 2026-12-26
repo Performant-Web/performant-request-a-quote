@@ -90,6 +90,18 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( 16, count( $this->columns( Lifecycle::quotes_table() ) ) );
 	}
 
+	public function test_activation_creates_the_settings_option_autoloaded_and_keeps_saved_values() {
+		global $wpdb;
+		Lifecycle::activate_site();
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", 'perfquote_settings' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertContains( $autoload, array( 'yes', 'on', 'auto-on', 'auto' ), 'read with the options WordPress already loads' );
+		$this->assertArrayHasKey( 'perfquote_settings', wp_load_alloptions( true ) );
+
+		update_option( 'perfquote_settings', array( 'expiry_days' => 9 ), true );
+		Lifecycle::activate_site();
+		$this->assertSame( array( 'expiry_days' => 9 ), get_option( 'perfquote_settings' ) );
+	}
+
 	public function test_one_order_per_quote() {
 		Lifecycle::install();
 		$this->assertSame( 1, $this->insert_quote( null ) );

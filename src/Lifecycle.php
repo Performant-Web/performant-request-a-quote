@@ -128,6 +128,9 @@ final class Lifecycle {
 	 */
 	public static function activate_site(): void {
 		self::install();
+		// A missing option costs a query on every request that reads a setting (the product pages, and the admin for
+		// the privacy text), as WordPress does not remember a miss. Created once, autoloaded, kept if it exists.
+		add_option( Settings::KEY, array(), '', Settings::AUTOLOAD );
 		if ( ! wp_next_scheduled( self::EVENT ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::EVENT );
 		}

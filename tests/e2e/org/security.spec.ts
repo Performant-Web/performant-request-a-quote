@@ -1,6 +1,7 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { securityProbe } from '../utils/debug-log';
 import { setPluginStatus } from '../utils/main-flow';
+import { submitLoginForm } from '../utils/login';
 
 // Org pain suite, security (QUALITY §3, SPEC §13): every entry point of ours refuses anonymous users,
 // subscribers and requests without a valid nonce, and nothing changes. An empty plugin has none. The
@@ -11,7 +12,16 @@ import { setPluginStatus } from '../utils/main-flow';
 // Public by design (SPEC §9 Hooks and REST): the two form routes are the exception to the refusal checks.
 const REST: string[] = [ '/performant-quote/v1/request', '/performant-quote/v1/token' ];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [];
+// The two form posts are public by design (SPEC §9: the request form, the emailed accept link; each checks its own
+// nonce or token). The rest need manage_woocommerce and a nonce.
+const ADMIN_POST_PUBLIC = [ 'perfquote_accept', 'perfquote_request' ];
+const ADMIN_POST_ADMIN = [ 'perfquote_close', 'perfquote_decline', 'perfquote_save', 'perfquote_send', 'perfquote_settings' ];
+const ADMIN_POST: string[] = [
+	...ADMIN_POST_PUBLIC.map( ( action ) => `admin_post_nopriv_${ action }` ),
+	...[ ...ADMIN_POST_PUBLIC, ...ADMIN_POST_ADMIN ].sort().map( ( action ) => `admin_post_${ action }` ),
+].sort();
+// The nonce action of each admin-only post: the settings form's own, or the quote's (QuoteActions::nonce_action).
+const nonceAction = ( action: string ) => ( 'perfquote_settings' === action ? action : 'perfquote_quote_1' );
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string; counts: { quotes: number; options: number } };
 
@@ -46,5 +56,44 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( missing.status(), 'no form_token' ).toBe( 400 );
 		await anon.close();
 		expect( ( await probe() ).counts, 'nothing was written' ).toEqual( before );
+	} );
+
+	test( 'the admin-only posts refuse anonymous users, subscribers and a missing or wrong nonce', async ( { page, browser, baseURL, requestUtils } ) => {
+		const probe = async ( client: typeof page.request, nonceFor = '' ) =>
+			( await ( await client.get( `/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=${ nonceFor }` ) ).json() ) as Probe;
+		const before = ( await probe( page.request ) ).counts;
+		const post = ( client: typeof page.request, action: string, nonce?: string ) =>
+			client.post( '/wp-admin/admin-post.php', {
+				form: { action, quote: '1', ...( undefined === nonce ? {} : { _wpnonce: nonce } ) },
+				maxRedirects: 0,
+			} );
+
+		const anon = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		for ( const action of ADMIN_POST_ADMIN ) {
+			const response = await post( anon.request, action, 'wrong' );
+			expect( response.status(), `${ action }: anonymous is not redirected back with a result` ).not.toBe( 303 );
+		}
+		await anon.close();
+
+		for ( const action of ADMIN_POST_ADMIN ) {
+			expect( ( await post( page.request, action ) ).status(), `${ action }: no nonce` ).toBe( 403 );
+			expect( ( await post( page.request, action, 'wrong' ) ).status(), `${ action }: wrong nonce` ).toBe( 403 );
+		}
+
+		const login = `perfquote-sub-${ Date.now() }`;
+		const user = await requestUtils.createUser( { username: login, email: `${ login }@example.com`, password: 'subscriber-pass', roles: [ 'subscriber' ] } );
+		const context = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		try {
+			await submitLoginForm( await context.newPage(), login, 'subscriber-pass' );
+			for ( const action of ADMIN_POST_ADMIN ) {
+				const nonce = ( await probe( context.request, nonceAction( action ) ) ).nonce;
+				expect( nonce, `${ action }: the subscriber has their own nonce` ).not.toBe( '' );
+				expect( ( await post( context.request, action, nonce ) ).status(), `${ action }: a subscriber with a valid nonce` ).toBe( 403 );
+			}
+		} finally {
+			await context.close();
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/users/${ user.id }`, params: { force: true, reassign: 1 } } );
+		}
+		expect( ( await probe( page.request ) ).counts, 'nothing was written' ).toEqual( before );
 	} );
 } );
