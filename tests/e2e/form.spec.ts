@@ -25,6 +25,16 @@ test.describe( 'Request form', () => {
 	test.beforeAll( () => {
 		const out = testsCli( 'wp eval-file wp-content/plugins/performant-request-a-quote/tests/e2e/fixtures/catalog-setup.php' );
 		setup = JSON.parse( out.slice( out.indexOf( '{' ) ) );
+		// Strict cookie check: WooCommerce's order attribution (sbjs_* cookies) is switched off for this run, and the
+		// token route answers with an older token so the form needs no real wait (tests/e2e/fixtures/form-clock.php).
+		testsCli( 'wp option update woocommerce_feature_order_attribution_enabled no' );
+		testsCli( 'wp transient delete --all' ); // clears the perfquote_rl_* counters, so reruns are not rate-limited
+		testsCli( `mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-request-a-quote/tests/e2e/fixtures/form-clock.php wp-content/mu-plugins/perfquote-form-clock.php` );
+	} );
+
+	test.afterAll( () => {
+		testsCli( 'rm -f wp-content/mu-plugins/perfquote-form-clock.php' );
+		testsCli( 'wp option update woocommerce_feature_order_attribution_enabled yes' );
 	} );
 
 	test( 'an empty list says so and cannot be sent', async ( { page } ) => {
@@ -57,17 +67,14 @@ test.describe( 'Request form', () => {
 
 		const before = quoteCount();
 		await page.getByLabel( 'Your name' ).fill( 'Sam Shopper' );
-		await page.getByLabel( 'Email', { exact: true } ).fill( `sam.form.${ Date.now() }@example.com` );
+		await page.getByLabel( 'Email', { exact: true } ).fill( 'sam.form@example.com' );
 		await expect( page.locator( 'input[name="form_token"]' ) ).not.toHaveValue( '' );
-		await page.waitForTimeout( 3500 );
 		await page.locator( '.perfquote-send' ).click();
 
 		await expect( page.locator( '.perfquote-status' ) ).toHaveText( 'Request sent' );
 		expect( await page.evaluate( () => localStorage.getItem( 'perfquote_list' ) ) ).toBeNull();
 		expect( quoteCount() ).toBe( before + 1 );
-		// WooCommerce's own order attribution (sbjs_*) may set cookies; ours sets none.
-		const cookies = ( await context.cookies() ).map( ( c ) => c.name ).filter( ( n ) => ! n.startsWith( 'sbjs_' ) );
-		expect( cookies ).toEqual( [] );
+		expect( await context.cookies() ).toEqual( [] );
 		expect( foreign ).toEqual( [] );
 	} );
 } );
