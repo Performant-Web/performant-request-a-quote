@@ -219,6 +219,8 @@ class RequestTest extends WP_UnitTestCase {
 	}
 
 	public function test_full_when_at_the_cap_with_nothing_finished() {
+		Lifecycle::set_state( 'full_since', null );
+		$this->assertArrayNotHasKey( 'full_since', Lifecycle::state() );
 		$capped = new Repository( 5 );
 		for ( $i = 0; $i < 5; $i++ ) {
 			$quote = array(
@@ -232,6 +234,9 @@ class RequestTest extends WP_UnitTestCase {
 		$this->assertSame( 'full', $result['status'] );
 		$this->assertSame( "This store can't take quote requests right now. Please contact the store directly.", $result['message'] );
 		$this->assertSame( 5, $this->quote_count() );
+		// FormHandler records the refusal for the Quotes screen (Problems::record_full).
+		$this->assertNotEmpty( Lifecycle::state()['full_since'] ?? '' );
+		$this->assertIsString( Lifecycle::state()['full_since'] );
 	}
 
 	public function test_a_dropped_table_gives_error_and_prints_nothing() {
