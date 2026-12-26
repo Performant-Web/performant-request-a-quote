@@ -68,6 +68,9 @@ Public facts from the WordPress.org plugin API, fetched 2026-12-25. The plugin p
 | Quote as PDF | Not in v0.1; works with PDF Invoices when present (later) | none |
 | "My quotes" for logged-in customers | Not in v0.1 (guests only); later | none |
 | Negotiation thread, expiry reminders, role-based prices | Not in v0.1 | none |
+| Quote as PDF (the shopper keeps or prints a copy) | **v0.2**, as a print view of the quote that any browser saves as PDF, plus a hook for PDF plugins; no PDF library | F10 |
+| Expiry reminders | **v0.2**, one reminder email before expiry | F11 |
+| "My quotes" for logged-in customers, negotiation thread, role-based prices | Not in v0.2: each needs a decision from Mike (§7, v0.2 list) | none |
 
 Their free version's full feature list was not read: rows may be added after §15.1.
 
@@ -117,6 +120,15 @@ Everything below is free and complete: the free tier does the whole job from req
 | Quote request through the block cart ("request quote instead of checkout") | no |
 
 **Not doing (v1), and why:** no accounts in v0.1; no payment code (WooCommerce does it); no back-and-forth messages (the store replies by email as it does today); no price rules (the store types prices); no CAPTCHA service (privacy).
+
+**v0.2** (built from the later items above; free, complete, and still inside §6):
+
+| Capability | In v0.2 |
+| --- | --- |
+| Print view of a quote on the accept page and in the editor; the browser saves it as PDF; a filter hands the quote's data to a PDF plugin (F10) | **v0.2**, yes |
+| One reminder email before a quote or its unpaid order expires, to the quote's email only; a setting for the days, 0 turns it off (F11) | **v0.2**, yes |
+
+**Not in v0.2, waiting for Mike** (each is listed in the pull request under "Decisions for Mike", and none is written into the features): a PDF file made by us (needs a library, a new dependency); "my quotes" for logged-in customers (links a quote to an account, which is new personal data, and shows a quote without its link, against §6.6); a negotiation thread (new free-text personal data and a new kind of email); role-based prices (price rules, and they need accounts). Pro candidates stay where they are.
 
 ## 8. User flows and acceptance criteria
 
@@ -168,6 +180,25 @@ Everything below is free and complete: the free tier does the whole job from req
 9. **F9. Settings and states.**
    - [ ] Given the Settings tab (WooCommerce → Quotes → Settings), then it holds: button on all products or only quote-only; quote page; default expiry days; retention months; shop email override. Defaults work with no change.
    - [ ] Given any state in F1 to F8, then text a screen reader can follow is shown, and no meaning is colour-only (status has a word).
+10. **F10. Print or save the quote (v0.2).** Shopper or shop manager prints the quote; the browser's "Save as PDF" makes the file.
+   - [ ] Given a valid accept link, then the page has a "Print or save this quote" button that opens the browser's print dialog; the printed page shows the store name, quote number, lines, quoted prices, tax note, shipping amount, store note and expiry date, and hides the address form and buttons.
+   - [ ] Given the quote editor, then "Print" shows the same document for that quote to a user with `manage_woocommerce`.
+   - [ ] Given an expired, declined, closed or wrong-token link, then there is no print button and no document, only the generic "not available" page (same page and time as F5).
+   - [ ] Given a PDF plugin hooked to `perfquote_quote_document_data`, then it receives the quote's data as an array (never the token) and may return a file path; given none, nothing changes. Our code makes no PDF and calls no service.
+   - [ ] Given the `Quote ready` email is sent, then the file path (if any) is passed through WooCommerce's email attachments filter for that email only, and the attachment is removed after sending.
+   - [ ] Given JavaScript off, then the button is hidden (print is still available from the browser's menu) and the page prints correctly.
+   - [ ] Given a right-to-left locale, then the printed page is mirrored without overlap.
+   - [ ] Given the document, then the accept page's headers still send `noindex`, `no-store` and `Referrer-Policy: no-referrer`; the document holds no token and no link to the accept page's token.
+11. **F11. Expiry reminders (v0.2).** The daily job emails the shopper once before a quote, or its unpaid order, expires.
+   - [ ] Given a Sent quote not yet accepted, expiring within the reminder days (setting, default 3, 0 = off) and with no reminder sent for this version of the quote, when the daily job runs, then the quote's email gets one "Your quote expires on <date>" email that names the quote number and says to use the link in the earlier quote email; it holds no token and no accept link; the quote records the time the reminder was sent.
+   - [ ] Given an accepted quote whose order is still Pending payment and expires within the reminder days, then the quote's email gets one reminder with WooCommerce's pay link for that order (the order's own key, not our token).
+   - [ ] Given the store edits and re-sends a quote (F4), then it counts as a new version and may be reminded once again.
+   - [ ] Given a quote that is Paid, Declined, Closed, Expired or already reminded, or an order that is paid, cancelled or refunded, then no reminder is sent.
+   - [ ] Given the reminder days are 0, then no reminder is sent and the job does nothing extra.
+   - [ ] Given the job finds more than 200 due reminders, then it sends 200 and resumes at the next run, without sending twice.
+   - [ ] Given `wp_mail` fails, then the quote's `last_error` is `Reminder not sent: …`, the reminder time is not set, the next run tries again, and the Quotes screen shows the error.
+   - [ ] Given the reminder email, then the only recipient is the quote's email, and it is a WooCommerce email the store can edit under WooCommerce → Settings → Emails and override in the theme.
+   - [ ] Given the Settings tab, then it also holds "Reminder days before expiry" (0 to 30); the default works with no change; a non-number or a number out of range is refused with a message that names the field.
 
 ## 9. Design
 
@@ -192,8 +223,18 @@ Everything below is free and complete: the free tier does the whole job from req
 | `Accept\AcceptPage` | The public accept page and its form | TokenService, Converter |
 | `Accept\AcceptView` | The accept page's HTML: the quote's lines at the quoted prices, note and expiry, WooCommerce's address fields and the refusal messages; decides nothing | Repository, AcceptPage |
 | `Plugin\Bootstrap` | Requirement check, HPOS and block checkout declarations, loads each part only where needed | none |
+| `Accept\QuoteDocument` (v0.2) | The printable document of one quote: store name, lines at quoted prices, tax note, shipping, note, expiry; one print stylesheet in the page; the print button; the `perfquote_quote_document_data` filter and the email attachment pass-through; shown only for a quote that can still be accepted, and in the editor to `manage_woocommerce` | Repository, AcceptView, TokenService |
+| `Mail\ExpiryReminders` (v0.2) | The daily job's reminder step (batches of 200, resumable) and the `Mail\ReminderEmail` WooCommerce email class with its template in `templates/emails/`; sends to the quote's email only; records the send time per quote version; sets `last_error` on failure | Repository, Settings, Converter |
 
 (17 components.)
+
+(17 components in v0.1; v0.2 adds `Accept\QuoteDocument` and `Mail\ExpiryReminders`, 19 in all.)
+
+**v0.2 design notes.**
+- **Print view:** the document is plain HTML with a `@media print` stylesheet, inline in the accept page's own style (no new file, no script beyond the one button calling `window.print()`). It is the same data as F5, read from the same quote, so no price comes from the browser. We write no PDF; a PDF plugin may use the filter.
+- **Reminders:** a reminder is sent from the existing `perfquote_daily` event, no new event. The reminder for an unsent-to-accepted quote carries no token because only a hash is stored (§6.6, §6.10); a reminder with a fresh link would revoke the one in the shopper's first email, so it is not done (§15.9).
+- **v0.2 data:** one new nullable column `reminded` (the time the reminder for the quote's current version was sent) on `{prefix}perfquote_quotes`, added by a CORE C12 versioned, idempotent migration; no existing row is changed, and the column is cleared when the quote is re-sent. One new setting `reminder_days` in `perfquote_settings` (default 3), which makes six settings; `perfquote_settings` autoload stays on. Removed on uninstall with the table and the option, as in the data table above. Nothing else is stored.
+- **v0.2 hooks:** filters `perfquote_reminder_days` and `perfquote_quote_document_data`; action `perfquote_reminder_sent`.
 
 **Quote to order (the hard part).**
 - Order creation: `wc_create_order()` then `WC_Order` methods only (never `wp_insert_post`). Each line is added with `add_product()` and then its subtotal and total are set to quantity × quoted unit price, so no pricing rule, sale or discount changes it. Billing and shipping are the shopper's entry; the order records the quote number in order meta `_perfquote_quote_id`, shown on the order screen and in order notes.
@@ -237,6 +278,8 @@ Row cap: 20,000 quotes; at the cap the oldest closed quotes are purged first, an
 | `src/Admin/QuotesScreen` | F3, F4, F9 | shop_manager, administrator, subscriber (denied) |
 | `src/Accept/AcceptPage` | F5 | guest |
 | `src/Plugin/Bootstrap` | F1, F8 | administrator |
+| `src/Accept/QuoteDocument` (v0.2) | F10 | guest, shop_manager |
+| `src/Mail/ExpiryReminders` (v0.2) | F11 | guest (the recipient), shop_manager, administrator (the setting) |
 
 ## 10. Performance budget
 
@@ -248,6 +291,9 @@ Row cap: 20,000 quotes; at the cap the oldest closed quotes are purged first, an
 | Accept: order creation | ≤ 550 queries, ≤ 1.5 s for a 10-line quote (measured 545; nearly all are WooCommerce's order and item-meta writes, a SELECT and an INSERT per meta; ours are a few reads of the quote, lines and products) | a test on that request; recorded nightly, not a PR gate |
 | Our Quotes screen | ≤ 25 queries, ≤ 400 ms with 20,000 quotes | the large fixture, nightly |
 | Background work | one daily event; batches of ≤ 200 quotes or ≤ 20 s, resumable | a test with 5,000 expired quotes |
+| Accept page with the print view (v0.2) | +0 queries over F5; ≤ 1 KB of style and ≤ 0.2 KB of script added, only on the accept page | query count and asset size tests |
+| Reminders in the daily job (v0.2) | one extra indexed query per batch of ≤ 200 quotes, within the existing job's 20 s; 0 extra queries on any page load | a test with 5,000 quotes due a reminder |
+| Page without a button, list, form or accept page (v0.2) | unchanged: +0 queries, no script or style | as the first row |
 
 Numbers are starting values, not measured; the first measured run may change them, with the reason in the PR.
 
@@ -283,8 +329,16 @@ Fixtures: `tests/fixtures/` with a simple, a variable and an out-of-stock produc
 | F5 | PHPUnit `ConcurrencyTest` | two parallel accepts give one order |
 | §14 | Playwright `lifecycle.spec` | deactivate keeps data; uninstall removes tables, options, meta and the event |
 | F3, F9 | Playwright `screen.spec` | main flow, empty state; axe has no serious issue |
+| F10 (v0.2) | PHPUnit `QuoteDocumentTest` | document holds the listed fields and no token; absent for expired, declined, closed, wrong token; the filter gets data without the token; the attachment is removed after sending; no HTTP request |
+| F10 (v0.2) | Playwright `print.spec` | the print button shows on a valid link only; print media hides the form; RTL print has no overlap |
+| F11 (v0.2) | PHPUnit `ExpiryRemindersTest` | each F11 line: once per version, recipients, no token, failure and retry, days 0, batches of 200 with no double send, no send for paid or cancelled |
+| F11, §6.10 (v0.2) | PHPUnit `MailTest` (extended) | the reminder goes to the quote's email only; no token in any reminder |
+| F11, §14 (v0.2) | PHPUnit `MigrationTest` | the `reminded` column is added once, twice is harmless, a failed migration leaves the old version running |
+| F11 (v0.2) | Playwright `reminder.spec` | with the clock moved, the daily job sends the reminder and the quote screen shows no error |
 
 Edge cases to test: product deleted or price changed after sending; variation out of stock at accept; quote for 100 lines; quantity change by the store; currency switcher or a currency change after sending (order uses the snapshot currency; refuse if different, §15.3); expiry at midnight in the store's time zone; shopper email with plus sign or uppercase; link opened after the order was cancelled by the store; multisite; very long note (cap 2,000 characters); duplicate request double-click.
+
+v0.2 edge cases: quote re-sent after a reminder; expiry changed after a reminder; reminder days changed from 3 to 7 with reminders already sent; order paid between the job's read and its send; quote with the email erased (F7) before the reminder; print of a quote with 100 lines; a PDF plugin that returns a missing file path.
 
 ## 13. Privacy, security and outside connections
 
@@ -296,6 +350,7 @@ Edge cases to test: product deleted or price changed after sending; variation ou
 
 - **Install:** creates two tables and one daily event; adds a "Request a quote" page (with the quote page block) when a product or category is first saved as quote-only in the admin and no published quote page is chosen; nothing is created by default (provisional, #31).
 - **Upgrade:** v0.1 has no earlier release. Table changes go through CORE C12 versioned, idempotent migrations; a failed migration leaves the old version running and says so on our screen.
+- **Upgrade to v0.2:** adds the nullable `reminded` column through a C12 migration; no row is rewritten, and a site that has not migrated yet keeps working with reminders off.
 - **Deactivate:** removes the daily event; buttons disappear; quotes, orders and links remain; links show "not available" until reactivated; expired quote orders stay pending until then.
 - **Uninstall:** removes both tables, `perfquote_settings`, flag meta and transients; with "keep data" ticked it removes nothing. Orders created from quotes stay (they are the store's records) and keep their meta.
 
@@ -308,6 +363,9 @@ Edge cases to test: product deleted or price changed after sending; variation ou
 5. **Subscriptions and composite products.** v0.1 hides the button for them; whether they can be supported is untested. *The developer, as later issues.*
 6. **Gateways that confirm late.** A payment started before expiry that completes after it (bank redirect, delayed webhook) is accepted if WooCommerce received it; whether any gateway holds the cart in a way that bypasses `woocommerce_before_pay_action` is untested. *The developer tests with the store's test gateways.*
 7. **Memory and time budgets** in §10 are starting values. *The developer, after the first measured run.*
+8. **PDF plugins (v0.2).** Whether the PDF Invoices plugin named in §4, or any other, reads our `perfquote_quote_document_data` filter or attaches a file to our `Quote ready` email through WooCommerce's attachments filter is unknown; no claim about it goes in the readme until tested. *The developer, with the real plugin.*
+9. **Reminder link (v0.2).** The reminder for a quote not yet accepted has no link, because the token is stored only as a hash and a fresh one would kill the link in the first email. Whether shoppers find that enough is not measured. *The lead, after the first users.*
+10. **Reminder days (v0.2).** The default of 3 days is a starting value. *The developer, after the first measured run.*
 
 ## 16. Sources
 
