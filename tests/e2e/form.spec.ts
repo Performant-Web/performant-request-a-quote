@@ -6,6 +6,9 @@ import { testsCli } from './utils/debug-log';
 type Setup = { simple: string; quote: string };
 
 let setup: Setup;
+const ATTRIBUTION = 'woocommerce_feature_order_attribution_enabled';
+const MISSING = '__missing__';
+let attribution = MISSING; // The option's value before this spec, restored in afterAll.
 
 function pathOf( link: string ): string {
 	const url = new URL( link );
@@ -27,14 +30,21 @@ test.describe( 'Request form', () => {
 		setup = JSON.parse( out.slice( out.indexOf( '{' ) ) );
 		// Strict cookie check: WooCommerce's order attribution (sbjs_* cookies) is switched off for this run, and the
 		// token route answers with an older token so the form needs no real wait (tests/e2e/fixtures/form-clock.php).
-		testsCli( 'wp option update woocommerce_feature_order_attribution_enabled no' );
+		const found = /attribution=(\S*)/.exec( testsCli( `echo "attribution=$( wp option get ${ ATTRIBUTION } 2>/dev/null || echo ${ MISSING } )"` ) );
+		attribution = found ? found[ 1 ] : MISSING;
+		testsCli( `wp option update ${ ATTRIBUTION } no` );
 		testsCli( 'wp transient delete --all' ); // clears the perfquote_rl_* counters, so reruns are not rate-limited
 		testsCli( `mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-request-a-quote/tests/e2e/fixtures/form-clock.php wp-content/mu-plugins/perfquote-form-clock.php` );
 	} );
 
 	test.afterAll( () => {
 		testsCli( 'rm -f wp-content/mu-plugins/perfquote-form-clock.php' );
-		testsCli( 'wp option update woocommerce_feature_order_attribution_enabled yes' );
+		// Put the option back as this spec found it: its value, or no option at all.
+		if ( /^[a-z]+$/.test( attribution ) ) {
+			testsCli( `wp option update ${ ATTRIBUTION } ${ attribution }` );
+		} else {
+			testsCli( `wp option delete ${ ATTRIBUTION }` );
+		}
 	} );
 
 	test( 'an empty list says so and cannot be sent', async ( { page } ) => {

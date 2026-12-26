@@ -120,13 +120,18 @@ class QuotePageTest extends WP_UnitTestCase {
 	}
 
 	public function test_unpublished_product_prints_no_line_and_no_token() {
-		foreach ( array( 'draft', 'private' ) as $status ) {
-			wp_update_post(
-				array(
-					'ID'          => $this->ids['simple'],
-					'post_status' => $status,
-				)
-			);
+		$title = get_the_title( $this->ids['simple'] );
+		foreach ( array( 'draft', 'private', 'trash' ) as $status ) {
+			if ( 'trash' === $status ) {
+				wp_trash_post( $this->ids['simple'] ); // Deleted from the admin: moved to the trash.
+			} else {
+				wp_update_post(
+					array(
+						'ID'          => $this->ids['simple'],
+						'post_status' => $status,
+					)
+				);
+			}
 			$_GET['product'] = (string) $this->ids['simple'];
 			$html            = do_shortcode( '[perfquote_page]' );
 
@@ -134,6 +139,17 @@ class QuotePageTest extends WP_UnitTestCase {
 			$this->assertStringNotContainsString( 'perfquote-single', $html, $status );
 			$this->assertStringContainsString( 'name="form_token" value=""', $html, $status );
 			$this->assertFalse( QuotePage::$no_cache, $status );
+			$this->assertStringContainsString( '<p class="perfquote-notice" role="status">This product is no longer available.</p>', $html, $status );
+			$this->assertStringNotContainsString( esc_html( $title ), $html, $status );
+		}
+	}
+
+	public function test_query_that_is_not_a_product_prints_no_notice() {
+		foreach ( array( 'abc', (string) self::factory()->post->create() ) as $value ) {
+			$_GET['product'] = $value;
+			$html            = do_shortcode( '[perfquote_page]' );
+
+			$this->assertStringNotContainsString( 'perfquote-notice', $html, $value );
 		}
 	}
 
