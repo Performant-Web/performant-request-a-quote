@@ -65,6 +65,21 @@ class RepositoryTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * Whether a table exists right now (SHOW TABLES is not rewritten by the test base).
+	 *
+	 * @param string $table Full table name.
+	 * @return int 1 or 0.
+	 */
+	private function table_exists( string $table ): int {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$wpdb->get_var( "SELECT 1 FROM {$table} LIMIT 1" );
+		$exists = '' === $wpdb->last_error ? 1 : 0;
+		$wpdb->suppress_errors( $suppressed );
+		return $exists;
+	}
+
 	private function line_count( int $quote_id ): int {
 		global $wpdb;
 		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Lifecycle::lines_table() . ' WHERE quote_id = %d', $quote_id ) );
@@ -313,22 +328,57 @@ class RepositoryTest extends WP_UnitTestCase {
 
 	public function test_a_missing_table_returns_nothing_and_prints_nothing() {
 		global $wpdb;
-		$shown = $wpdb->show_errors( true );
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . Lifecycle::quotes_table() );
+		$shown   = $wpdb->show_errors( true );
+		$table   = Lifecycle::quotes_table();
+		$scratch = $table . '_scratch';
+		// RENAME, not DROP: the test base rewrites DROP TABLE, so the real table may survive it.
+		$wpdb->query( "RENAME TABLE {$table} TO {$scratch}" );
+		$this->assertSame( 0, $this->table_exists( $table ), 'The table must really be gone for this test.' );
 
-		$this->assertSame(
-			array(
-				'rows'  => array(),
-				'total' => 0,
-			),
-			$this->repository->list()
-		);
-		$this->assertWPError( $this->repository->create( $this->quote(), array() ) );
-		$this->assertNull( $this->repository->get( 1 ) );
-		$this->assertFalse( $this->repository->compare_and_set_status( 1, 'new', 'sent' ) );
-		$this->assertTrue( $wpdb->show_errors );
-		$this->assertFalse( $wpdb->suppress_errors );
-		$wpdb->show_errors( $shown );
+		try {
+			$this->assertSame(
+				array(
+					'rows'  => array(),
+					'total' => 0,
+				),
+				$this->repository->list()
+			);
+			$this->assertWPError( $this->repository->create( $this->quote(), array() ) );
+			$this->assertNull( $this->repository->get( 1 ) );
+			$this->assertFalse( $this->repository->compare_and_set_status( 1, 'new', 'sent' ) );
+			$this->assertTrue( $wpdb->show_errors );
+			$this->assertFalse( $wpdb->suppress_errors );
+		} finally {
+			$wpdb->show_errors( $shown );
+			$wpdb->query( "RENAME TABLE {$scratch} TO {$table}" );
+			$rename_error = $wpdb->last_error;
+		}
+		$this->assertSame( '', $rename_error, 'Renaming the table back failed.' );
+		$this->assertSame( 1, $this->table_exists( Lifecycle::quotes_table() ), 'The table must be back for the next test.' );
+	}
+
+	public function test_compare_and_set_status_refuses_a_stale_from_and_changes_nothing() {
+		$id = $this->repository->create( $this->quote(), array() );
+		$this->set_raw( $id, array( 'updated_gmt' => '2020-01-01 00:00:00' ) );
+		$this->assertFalse( $this->repository->compare_and_set_status( $id, 'sent', 'paid', array( 'expires_gmt' => '2030-01-01 00:00:00' ) ) );
+		$quote = $this->repository->get( $id );
+		$this->assertSame( 'new', $quote['status'] );
+		$this->assertNull( $quote['expires_gmt'] );
+		$this->assertSame( '2020-01-01 00:00:00', $quote['updated_gmt'] );
+	}
+
+	public function test_compare_and_set_status_moves_twice_in_one_second() {
+		$id = $this->repository->create( $this->quote(), array() );
+		$this->set_raw( $id, array( 'updated_gmt' => '2020-01-01 00:00:00' ) );
+		$this->assertTrue( $this->repository->compare_and_set_status( $id, 'new', 'sent' ) );
+		$this->assertTrue( $this->repository->compare_and_set_status( $id, 'sent', 'paid' ) );
+		$this->assertFalse( $this->repository->compare_and_set_status( $id, 'sent', 'paid' ) );
+		$this->assertSame( 'paid', $this->repository->get( $id )['status'] );
+	}
+
+	public function test_ids_by_email_finds_a_mixed_case_address() {
+		$id = $this->repository->create( $this->quote( array( 'email' => 'Ana@Example.com' ) ), array() );
+		$this->assertSame( array( $id ), $this->repository->ids_by_email( 'ana@example.com', 10, 0 ) );
 	}
 
 	public function test_totals_sums_priced_quotes_and_is_null_with_an_unpriced_line_in_one_query() {
