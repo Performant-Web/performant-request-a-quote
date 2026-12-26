@@ -208,6 +208,163 @@ class AcceptPageTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'This quote has been paid. Thank you.', AcceptPage::render( $token ) );
 	}
 
+	/**
+	 * Point the request at the order-pay endpoint of an order.
+	 *
+	 * @param int $order_id Order id.
+	 */
+	private function on_pay_page( int $order_id ): void {
+		global $wp, $wp_query;
+		$wp->query_vars['order-pay']       = (string) $order_id;
+		$wp_query->query_vars['order-pay'] = (string) $order_id;
+	}
+
+	public function test_the_order_pay_page_of_a_quote_order_sends_private_headers_and_another_order_sends_none() {
+		global $wp, $wp_query;
+		list( $id, $token ) = $this->sent();
+		$result             = AcceptPage::process( $this->post( $id, $token ), $token );
+		$order_id           = (int) ( new Repository() )->get( $id )['order_id'];
+		$this->assertArrayHasKey( 'redirect', $result );
+
+		$plain = wc_create_order();
+		$plain->save();
+		$this->on_pay_page( $plain->get_id() );
+		AcceptPage::template_redirect();
+		$this->assertSame( array(), AcceptPage::$headers );
+
+		$this->on_pay_page( $order_id );
+		AcceptPage::template_redirect();
+		unset( $wp->query_vars['order-pay'], $wp_query->query_vars['order-pay'] );
+		$this->assertStringContainsString( 'no-store', AcceptPage::$headers['Cache-Control'] );
+		$this->assertSame( 'noindex, nofollow', AcceptPage::$headers['X-Robots-Tag'] );
+		$this->assertSame( 'no-referrer', AcceptPage::$headers['Referrer-Policy'] );
+	}
+
+	/**
+	 * A post with the shipping box ticked and a shipping address.
+	 *
+	 * @param array<string,string> $post Valid post.
+	 * @param string               $to   Fixture address name for shipping.
+	 * @return array<string,string>
+	 */
+	private function with_shipping( array $post, string $to = 'de' ): array {
+		$post['ship_to_different_address'] = '1';
+		foreach ( StoreFixture::address( $to ) as $key => $value ) {
+			$post[ 'shipping_' . $key ] = $value;
+		}
+		return $post;
+	}
+
+	public function test_a_different_shipping_address_is_used_for_the_order() {
+		list( $id, $token ) = $this->sent();
+		$result             = AcceptPage::process( $this->with_shipping( $this->post( $id, $token ) ), $token );
+		$this->assertArrayHasKey( 'redirect', $result, wp_json_encode( $result ) );
+		$order = wc_get_order( (int) ( new Repository() )->get( $id )['order_id'] );
+		$this->assertSame( 'DE', $order->get_shipping_country() );
+		$this->assertSame( 'Berlin', $order->get_shipping_city() );
+		$this->assertSame( 'US', $order->get_billing_country() );
+	}
+
+	public function test_a_ticked_box_with_an_empty_required_shipping_field_creates_nothing_and_names_it() {
+		list( $id, $token )         = $this->sent();
+		$post                       = $this->with_shipping( $this->post( $id, $token ) );
+		$post['shipping_address_1'] = '';
+		$result                     = AcceptPage::process( $post, $token );
+		$this->assertSame( 'invalid', $result['code'] );
+		$this->assertSame( 'Street address is a required field.', $result['error'] );
+		$this->assertSame( 0, $this->orders() );
+	}
+
+	public function test_an_unticked_box_ships_to_the_billing_address_whatever_is_in_the_shipping_fields() {
+		list( $id, $token ) = $this->sent();
+		$post               = $this->with_shipping( $this->post( $id, $token ) );
+		unset( $post['ship_to_different_address'] );
+		$this->assertArrayHasKey( 'redirect', AcceptPage::process( $post, $token ) );
+		$order = wc_get_order( (int) ( new Repository() )->get( $id )['order_id'] );
+		$this->assertSame( 'US', $order->get_shipping_country() );
+		$this->assertSame( '1 Market Street', $order->get_shipping_address_1() );
+	}
+
+	public function test_a_store_that_does_not_ship_there_gives_the_no_shipping_message() {
+		list( $id, $token ) = $this->sent();
+		$post               = $this->with_shipping( $this->post( $id, $token ) );
+				add_filter( 'woocommerce_package_rates', '__return_empty_array' );
+		$result = AcceptPage::process( $post, $token );
+		remove_filter( 'woocommerce_package_rates', '__return_empty_array' );
+		$this->assertSame( 'perfquote_no_shipping', $result['code'], wp_json_encode( $result ) );
+		$this->assertSame( 'This store does not ship to that address.', $result['error'] );
+		$this->assertSame( 0, $this->orders() );
+	}
+
+	public function test_virtual_products_show_no_shipping_box() {
+		list( , $token ) = $this->sent();
+		$this->assertStringContainsString( 'ship_to_different_address', AcceptPage::render( $token ) );
+
+		$id   = QuoteFixture::create( 1 );
+		$repo = new Repository();
+		$repo->update( $id, array( 'status' => 'sent' ) );
+		$token   = ( new TokenService( $repo ) )->issue( $id );
+		$product = wc_get_product( $this->ids['simple'] );
+		$product->set_virtual( true );
+		$product->save();
+		$html = AcceptPage::render( $token );
+		$product->set_virtual( false );
+		$product->save();
+		$this->assertStringContainsString( 'name="billing_country"', $html );
+		$this->assertStringNotContainsString( 'ship_to_different_address', $html );
+	}
+
+	/**
+	 * Run handle_post() and return the redirect it makes (it exits, so the redirect filter throws).
+	 *
+	 * @param array<string,string> $post Posted fields.
+	 * @return array{0:string,1:int}
+	 */
+	private function handle( array $post ): array {
+		$_POST = $post;
+		add_filter(
+			'wp_redirect',
+			static function ( $location, $status ) {
+				throw new \RuntimeException( wp_json_encode( array( $location, $status ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput
+			},
+			10,
+			2
+		);
+		try {
+			AcceptPage::handle_post();
+		} catch ( \RuntimeException $e ) {
+			$_POST = array();
+			return json_decode( $e->getMessage(), true );
+		} finally {
+			remove_all_filters( 'wp_redirect' );
+		}
+		$this->fail( 'No redirect.' );
+	}
+
+	public function test_handle_post_redirects_303_to_the_pay_url_on_success() {
+		list( $id, $token ) = $this->sent();
+		$post               = $this->post( $id, $token ) + array( 'perfquote' => $token );
+		list( $url, $code ) = $this->handle( $post );
+		$order              = wc_get_order( (int) ( new Repository() )->get( $id )['order_id'] );
+		$this->assertSame( 303, $code );
+		$this->assertSame( $order->get_checkout_payment_url(), $url );
+	}
+
+	public function test_handle_post_sends_a_bad_nonce_back_to_the_link_with_the_error_and_the_page_shows_it() {
+		list( $id, $token )       = $this->sent();
+		$post                     = $this->post( $id, $token ) + array( 'perfquote' => $token );
+		$post['_perfquote_nonce'] = 'nope';
+		list( $url, $code )       = $this->handle( $post );
+		$this->assertSame( 303, $code );
+		$this->assertSame( AcceptPage::url( $token ) . '&perfquote_error=perfquote_not_sent', $url );
+		$this->assertSame( 0, $this->orders() );
+
+		$_GET['perfquote_error'] = 'perfquote_not_sent';
+		$this->assertStringContainsString( 'This quote is no longer available.', AcceptView::message( '' ) );
+		$_GET['perfquote_error'] = 'invalid';
+		$this->assertStringContainsString( 'Please check your address.', AcceptView::message( '' ) );
+	}
+
 	public function test_unknown_errors_get_the_f8_message() {
 		$this->assertSame( 'We could not create your order, please try again or contact the store', AcceptView::text( 'perfquote_failed' ) );
 	}

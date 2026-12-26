@@ -190,10 +190,10 @@ Everything below is free and complete: the free tier does the whole job from req
 | `Privacy\Handlers` | Exporter, eraser and retention purge via CORE C13 | Repository |
 | `Admin\QuotesScreen` | List, editor, settings, actions, capability and nonce checks (its parts: `QuotesListTable` the list, `QuoteEditor` the editor, `QuoteForm` the editor's input checks, `QuoteActions` the admin-post actions, `Problems` the detected problems with cause and fix at the top of every tab, `Diagnostics` the Copy diagnostics block on the Settings tab and in Site Health → Info) | Repository, Status, TokenService |
 | `Accept\AcceptPage` | The public accept page and its form | TokenService, Converter |
-| `Accept\AcceptView` | The accept page's HTML: the quote's lines at the quoted prices, note and expiry, WooCommerce's address fields and the refusal messages; decides nothing | Repository |
+| `Accept\AcceptView` | The accept page's HTML: the quote's lines at the quoted prices, note and expiry, WooCommerce's address fields and the refusal messages; decides nothing | Repository, AcceptPage |
 | `Plugin\Bootstrap` | Requirement check, HPOS and block checkout declarations, loads each part only where needed | none |
 
-(14 components.)
+(17 components.)
 
 **Quote to order (the hard part).**
 - Order creation: `wc_create_order()` then `WC_Order` methods only (never `wp_insert_post`). Each line is added with `add_product()` and then its subtotal and total are set to quantity × quoted unit price, so no pricing rule, sale or discount changes it. Billing and shipping are the shopper's entry; the order records the quote number in order meta `_perfquote_quote_id`, shown on the order screen and in order notes.
