@@ -96,6 +96,7 @@ final class QuotePage {
 
 		return '<div class="perfquote-page">'
 			. self::result_message()
+			. ( null === $line ? self::gone_notice() : '' )
 			. '<div class="perfquote-list" aria-live="polite"></div>'
 			. ( '' === $product ? '<noscript><p>' . esc_html__( 'Your quote list is empty.', 'performant-request-a-quote' ) . '</p></noscript>' : $product )
 			. sprintf( '<form class="perfquote-form" method="post" action="%s">', esc_url( admin_url( 'admin-post.php' ) ) )
@@ -231,6 +232,18 @@ final class QuotePage {
 			'quantity'     => 1,
 			'name'         => $name,
 		);
+	}
+
+	/**
+	 * When `?product=ID` names a product that was dropped (draft, private, trashed), say so without its name:
+	 * an unpublished product's title is not for guests (SPEC F2). Call only when requested_line() gave null.
+	 */
+	private static function gone_notice(): string {
+		$id = isset( $_GET['product'] ) ? absint( $_GET['product'] ) : 0;
+		if ( $id <= 0 || ! wc_get_product( $id ) instanceof WC_Product ) {
+			return '';
+		}
+		return '<p class="perfquote-notice" role="status">' . esc_html__( 'This product is no longer available.', 'performant-request-a-quote' ) . '</p>';
 	}
 
 	/**
