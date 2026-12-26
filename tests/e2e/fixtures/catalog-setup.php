@@ -1,7 +1,7 @@
 <?php
 /**
  * Test-only: the quote lab's store with the simple and variable products quote-only and a quote page chosen,
- * for catalog.spec and form.spec. `wp eval-file <this file>`; prints the product and page URLs as JSON.
+ * for catalog.spec, form.spec and assets.spec. `wp eval-file <this file>`; prints the product and page URLs and IDs as JSON.
  *
  * @package Performant\RequestAQuote
  */
@@ -46,9 +46,11 @@ Settings::save(
 
 echo wp_json_encode(
 	array(
-		'simple'    => get_permalink( $perfquote_ids['simple'] ),
-		'variable'  => get_permalink( $perfquote_ids['variable'] ),
-		'variation' => $perfquote_ids['variations']['S'],
-		'quote'     => get_permalink( $perfquote_page ),
+		'simple'     => get_permalink( $perfquote_ids['simple'] ),
+		'variable'   => get_permalink( $perfquote_ids['variable'] ),
+		'variation'  => $perfquote_ids['variations']['S'],
+		'quote'      => get_permalink( $perfquote_page ),
+		'simple_id'  => $perfquote_ids['simple'],
+		'variable_id' => $perfquote_ids['variable'],
 	)
 );
