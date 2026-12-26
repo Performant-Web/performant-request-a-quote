@@ -8,6 +8,7 @@
 namespace Performant\RequestAQuote\Tests;
 
 use Performant\RequestAQuote\Tests\Fixtures\StoreFixture;
+use WC_Shipping_Zone;
 use WC_Shipping_Zones;
 use WC_Tax;
 use WP_UnitTestCase;
@@ -99,5 +100,50 @@ class StoreFixtureTest extends WP_UnitTestCase {
 			}
 			$this->assertSame( $expected[1], $costs );
 		}
+	}
+
+	public function test_seed_twice_keeps_one_tax_rate_per_country() {
+		StoreFixture::seed();
+		StoreFixture::tax( true );
+		StoreFixture::seed();
+		StoreFixture::tax( true );
+		$this->assertCount( 1, WC_Tax::find_rates( array( 'country' => 'US' ) ) );
+		$this->assertCount( 1, WC_Tax::find_rates( array( 'country' => 'DE' ) ) );
+
+		// The table itself, not the API: a duplicate row would still be in it. Uncached on purpose, the test wants the live count.
+		global $wpdb;
+		$rows = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->prefix}woocommerce_tax_rates WHERE tax_rate_name IN (%s, %s)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'Fixture tax US',
+				'Fixture tax DE'
+			)
+		);
+		$this->assertSame( 2, $rows );
+	}
+
+	public function test_seed_twice_keeps_one_zone_per_name_and_three_flat_rates() {
+		StoreFixture::seed();
+		StoreFixture::seed();
+		$fixture_zones = array( 'Fixture US', 'Fixture Germany' );
+		$names         = array();
+		$costs         = array();
+		$flat_rates    = 0;
+		foreach ( WC_Shipping_Zones::get_zones() as $data ) {
+			if ( ! in_array( $data['zone_name'], $fixture_zones, true ) ) {
+				continue;
+			}
+			$names[] = $data['zone_name'];
+			$zone    = new WC_Shipping_Zone( $data['zone_id'] );
+			foreach ( $zone->get_shipping_methods() as $method ) {
+				++$flat_rates;
+				$costs[] = $method->get_option( 'cost' );
+			}
+		}
+		sort( $names );
+		$this->assertSame( array( 'Fixture Germany', 'Fixture US' ), $names );
+		$this->assertSame( 3, $flat_rates );
+		sort( $costs );
+		$this->assertSame( array( '10.00', '15.00', '25.00' ), $costs );
 	}
 }
