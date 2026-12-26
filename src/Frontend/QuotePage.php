@@ -222,7 +222,9 @@ final class QuotePage {
 		}
 		$variation = isset( $_GET['variation'] ) ? absint( $_GET['variation'] ) : 0;
 		$child     = $variation > 0 ? wc_get_product( $variation ) : null;
-		$name      = $child instanceof WC_Product && $child->get_parent_id() === $id ? $child->get_name() : $product->get_name();
+		$matches   = $child instanceof WC_Product && $child->get_parent_id() === $id;
+		$variation = $matches ? $variation : 0; // A variation of another product is dropped, not quoted.
+		$name      = $matches ? $child->get_name() : $product->get_name();
 		return array(
 			'product_id'   => $id,
 			'variation_id' => $variation,

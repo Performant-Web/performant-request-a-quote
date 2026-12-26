@@ -7,6 +7,7 @@
 
 namespace Performant\RequestAQuote\Tests;
 
+use Performant\RequestAQuote\Catalog\QuoteOnly;
 use Performant\RequestAQuote\Frontend\QuotePage;
 use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Quote\Repository;
@@ -116,6 +117,91 @@ class QuotePageTest extends WP_UnitTestCase {
 		$this->assertSame( 'publish', $page->post_status );
 		$this->assertSame( 'Request a quote', $page->post_title );
 		$this->assertTrue( has_block( QuotePage::BLOCK, $page ) );
+	}
+
+	public function test_unpublished_product_prints_no_line_and_no_token() {
+		foreach ( array( 'draft', 'private' ) as $status ) {
+			wp_update_post(
+				array(
+					'ID'          => $this->ids['simple'],
+					'post_status' => $status,
+				)
+			);
+			$_GET['product'] = (string) $this->ids['simple'];
+			$html            = do_shortcode( '[perfquote_page]' );
+
+			$this->assertStringNotContainsString( 'lines[0]', $html, $status );
+			$this->assertStringNotContainsString( 'perfquote-single', $html, $status );
+			$this->assertStringContainsString( 'name="form_token" value=""', $html, $status );
+			$this->assertFalse( QuotePage::$no_cache, $status );
+		}
+	}
+
+	public function test_variation_query_prints_the_variation() {
+		$variation         = $this->ids['variations']['S'];
+		$_GET['product']   = (string) $this->ids['variable'];
+		$_GET['variation'] = (string) $variation;
+		$html              = do_shortcode( '[perfquote_page]' );
+
+		$this->assertStringContainsString( 'name="lines[0][product_id]" value="' . $this->ids['variable'] . '"', $html );
+		$this->assertStringContainsString( 'name="lines[0][variation_id]" value="' . $variation . '"', $html );
+		$this->assertStringContainsString( esc_html( wc_get_product( $variation )->get_name() ), $html );
+	}
+
+	public function test_variation_of_another_parent_prints_no_line() {
+		$_GET['product']   = (string) $this->ids['simple'];
+		$_GET['variation'] = (string) $this->ids['variations']['S'];
+		$html              = do_shortcode( '[perfquote_page]' );
+
+		$this->assertStringNotContainsString( 'name="lines[0][variation_id]" value="' . $this->ids['variations']['S'] . '"', $html );
+		$this->assertStringNotContainsString( esc_html( wc_get_product( $this->ids['variations']['S'] )->get_name() ), $html );
+	}
+
+	public function test_quote_only_category_save_creates_the_page_once() {
+		$term = self::factory()->term->create( array( 'taxonomy' => 'product_cat' ) );
+		QuotePage::after_term_save( $term );
+		$this->assertSame( 0, (int) Settings::get( 'quote_page' ), 'An unflagged category creates no page.' );
+
+		update_term_meta( $term, QuoteOnly::META_KEY, 'yes' );
+		$before = $this->count_pages();
+		QuotePage::after_term_save( $term );
+		QuotePage::after_term_save( $term );
+
+		$this->assertGreaterThan( 0, (int) Settings::get( 'quote_page' ) );
+		$this->assertSame( $before + 1, $this->count_pages() );
+	}
+
+	public function test_ensure_replaces_a_draft_or_trashed_page() {
+		foreach ( array( 'draft', 'trash' ) as $status ) {
+			$old = self::factory()->post->create(
+				array(
+					'post_type'   => 'page',
+					'post_status' => $status,
+				)
+			);
+			Settings::save( array( 'quote_page' => $old ) );
+
+			$id = QuotePage::ensure();
+
+			$this->assertNotSame( $old, $id, $status );
+			$this->assertSame( 'publish', get_post_status( $id ), $status );
+			$this->assertSame( $id, (int) Settings::get( 'quote_page' ), $status );
+		}
+	}
+
+	public function test_invalid_redirect_carries_the_field_and_the_page_names_it() {
+		$page          = QuotePage::ensure();
+		$post          = $this->valid_post();
+		$post['email'] = 'not-an-email';
+
+		$location = $this->post( $post );
+		$this->assertStringContainsString( 'perfquote_result=invalid', $location );
+		$this->assertStringContainsString( 'perfquote_field=email', $location );
+		$this->assertStringStartsWith( get_permalink( $page ), $location );
+
+		$_GET['perfquote_result'] = 'invalid';
+		$_GET['perfquote_field']  = 'email';
+		$this->assertStringContainsString( 'Please enter a valid email address.', do_shortcode( '[perfquote_page]' ) );
 	}
 
 	/**
