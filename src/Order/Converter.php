@@ -30,6 +30,13 @@ final class Converter {
 	private Repository $repository;
 
 	/**
+	 * The order `build()` has created in the current conversion, so a throw can still delete it.
+	 *
+	 * @var WC_Order|null
+	 */
+	private ?WC_Order $building = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Repository $repository The quote repository.
@@ -54,7 +61,7 @@ final class Converter {
 		if ( ! $this->repository->compare_and_set_status( $quote_id, 'sent', 'accepted' ) ) {
 			return $this->lost_race( $quote_id );
 		}
-		$order = null;
+		$this->building = null;
 		QuoteOnly::suspend();
 		try {
 			$quote = (array) $this->repository->get( $quote_id );
@@ -70,7 +77,7 @@ final class Converter {
 			$this->repository->update( $quote_id, array( 'order_id' => $order->get_id() ) );
 		} catch ( Throwable $e ) {
 			$error = new WP_Error( 'perfquote_failed', $e->getMessage() );
-			return $this->roll_back( $quote_id, $error, $order instanceof WC_Order ? $order : null, $e->getMessage() );
+			return $this->roll_back( $quote_id, $error, $this->building, $e->getMessage() );
 		} finally {
 			QuoteOnly::resume();
 		}
@@ -174,6 +181,9 @@ final class Converter {
 				'customer_id' => get_current_user_id(),
 			)
 		);
+		if ( $order instanceof WC_Order ) {
+			$this->building = $order;
+		}
 		if ( is_wp_error( $order ) || ! $order->get_id() ) {
 			// WooCommerce turns a throw while saving into an error, or into an order that was never stored.
 			return new WP_Error( 'perfquote_failed', is_wp_error( $order ) ? $order->get_error_message() : __( 'WooCommerce could not create the order.', 'performant-request-a-quote' ), is_wp_error( $order ) ? null : $order );
