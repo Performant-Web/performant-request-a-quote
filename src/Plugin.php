@@ -29,6 +29,7 @@ final class Plugin {
 		self::$booted = true;
 
 		Lifecycle::register();
+		Privacy\Handlers::register();
 
 		add_action(
 			'rest_api_init',
