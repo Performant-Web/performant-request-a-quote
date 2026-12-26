@@ -125,6 +125,7 @@ class SettingsTab {
 		echo '</tbody></table>';
 		submit_button( __( 'Save changes', 'performant-request-a-quote' ) );
 		echo '</form>';
+		Diagnostics::render();
 	}
 
 	/**
