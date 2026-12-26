@@ -30,6 +30,7 @@ class QuotesScreen {
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'add_menu' ), 60 );
 		QuoteEditor::register();
+		SettingsTab::register();
 	}
 
 	/**

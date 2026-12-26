@@ -69,5 +69,21 @@ test.describe.serial( 'Quotes screen', () => {
 		const row = page.locator( 'table.wp-list-table tbody tr', { hasText: 'editor.screen@example.com' } );
 		await expect( row ).toContainText( 'Sent' );
 	} );
+
+	// F9: the Settings tab saves.
+	test( 'a shop manager changes the quote expiry on the Settings tab', async ( { page } ) => {
+		try {
+			await page.goto( '/wp-admin/admin.php?page=perfquote' );
+			await page.locator( '.nav-tab', { hasText: 'Settings' } ).click();
+			const expiry = page.getByLabel( 'Quotes are valid for' );
+			await expiry.fill( '30' );
+			await page.getByRole( 'button', { name: 'Save changes' } ).click();
+			await expect( page.locator( '.notice-success' ) ).toContainText( 'Settings saved.' );
+			await page.reload();
+			await expect( page.getByLabel( 'Quotes are valid for' ) ).toHaveValue( '30' );
+		} finally {
+			php( 'Performant\\RequestAQuote\\Settings::save( array( "expiry_days" => 14 ) );' );
+		}
+	} );
 } );
 

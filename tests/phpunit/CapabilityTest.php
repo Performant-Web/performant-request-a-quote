@@ -9,8 +9,10 @@ namespace Performant\RequestAQuote\Tests;
 
 use Performant\RequestAQuote\Admin\QuoteActions;
 use Performant\RequestAQuote\Admin\QuotesScreen;
+use Performant\RequestAQuote\Admin\SettingsTab;
 use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Quote\Repository;
+use Performant\RequestAQuote\Settings;
 use WPDieException;
 use WP_UnitTestCase;
 
@@ -153,5 +155,59 @@ class CapabilityTest extends WP_UnitTestCase {
 
 		$this->assertTrue( $this->post_action( $action, 'not-a-nonce' ) );
 		$this->assertSame( $before, ( new Repository() )->get( $this->quote_id ) );
+	}
+
+	/**
+	 * Post the Settings tab through its admin-post handler; returns whether it stopped with wp_die().
+	 *
+	 * @param string $nonce The nonce sent.
+	 */
+	private function post_settings( string $nonce ): bool {
+		$_POST    = array(
+			'action'           => SettingsTab::ACTION,
+			'_wpnonce'         => $nonce,
+			'button'           => 'all',
+			'quote_page'       => '0',
+			'expiry_days'      => '30',
+			'retention_months' => '6',
+			'shop_email'       => 'attacker@example.com',
+			'keep_data'        => '1',
+			'create_page'      => '1',
+		);
+		$_REQUEST = $_POST;
+		try {
+			SettingsTab::handle();
+		} catch ( WPDieException $e ) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * A subscriber saving the Settings tab, even with a valid nonce, changes nothing.
+	 */
+	public function test_settings_save_refuses_a_subscriber() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$before = get_option( Settings::KEY );
+		$pages  = wp_count_posts( 'page' );
+
+		$this->assertTrue( $this->post_settings( wp_create_nonce( SettingsTab::ACTION ) ) );
+		$this->assertSame( $before, get_option( Settings::KEY ) );
+		$this->assertEquals( $pages, wp_count_posts( 'page' ) );
+		$this->assertFalse( SettingsTab::process( array( 'expiry_days' => '30' ) )['ok'] );
+		$this->assertSame( $before, get_option( Settings::KEY ) );
+	}
+
+	/**
+	 * A shop manager without a valid nonce changes nothing.
+	 */
+	public function test_settings_save_refuses_a_bad_nonce() {
+		$user = new \WP_User( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$user->add_cap( 'manage_woocommerce' );
+		wp_set_current_user( $user->ID );
+		$before = get_option( Settings::KEY );
+
+		$this->assertTrue( $this->post_settings( 'not-a-nonce' ) );
+		$this->assertSame( $before, get_option( Settings::KEY ) );
 	}
 }
