@@ -310,6 +310,19 @@ class Repository {
 	}
 
 	/**
+	 * Ids of quotes of any status last changed before a time, oldest change first, then by id (Privacy\Handlers'
+	 * retention purge). No index on updated_gmt: the row cap keeps the scan small.
+	 *
+	 * @param string $before_gmt GMT datetime, 'Y-m-d H:i:s'.
+	 * @param int    $limit      Most ids to return.
+	 * @return int[]
+	 */
+	public function stale_ids( string $before_gmt, int $limit ): array {
+		$sql = 'SELECT id FROM ' . Lifecycle::quotes_table() . ' WHERE updated_gmt < %s ORDER BY updated_gmt ASC, id ASC LIMIT %d';
+		return array_map( 'intval', array_column( $this->rows( $sql, array( $before_gmt, max( 0, $limit ) ) ), 'id' ) );
+	}
+
+	/**
 	 * Delete quotes and their lines.
 	 *
 	 * @param int[] $ids Quote ids.

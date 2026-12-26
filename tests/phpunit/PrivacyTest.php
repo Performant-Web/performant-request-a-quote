@@ -215,4 +215,138 @@ class PrivacyTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'cookie', $plugins['Performant Request a Quote'] );
 		$this->assertNotFalse( has_action( 'admin_init', array( Handlers::class, 'add_policy_text' ) ) );
 	}
+
+	/**
+	 * Set a quote's last change directly (update() always moves it to now).
+	 *
+	 * @param int    $id      Quote id.
+	 * @param string $updated GMT datetime.
+	 * @param array  $fields  More columns.
+	 */
+	private function age( int $id, string $updated, array $fields = array() ): void {
+		global $wpdb;
+		$wpdb->update( Lifecycle::quotes_table(), array( 'updated_gmt' => $updated ) + $fields, array( 'id' => $id ) );
+	}
+
+	private function months_ago( int $months ): string {
+		return Handlers::cutoff( time(), $months );
+	}
+
+	private function line_count( int $quote_id ): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Lifecycle::lines_table() . ' WHERE quote_id = %d', $quote_id ) );
+	}
+
+	public function test_purge_is_attached_to_the_daily_event() {
+		$this->assertTrue( (bool) has_action( Lifecycle::EVENT ) );
+		$attached = array();
+		foreach ( $GLOBALS['wp_filter'][ Lifecycle::EVENT ]->callbacks as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof Handlers ) {
+					$attached[] = $callback['function'][1];
+				}
+			}
+		}
+		$this->assertSame( array( 'purge' ), $attached );
+	}
+
+	public function test_purge_deletes_quotes_past_the_retention_with_their_lines_and_keeps_the_order() {
+		StoreFixture::require_woocommerce( $this );
+		$old    = $this->quote( 'old@example.com' );
+		$recent = $this->quote( 'recent@example.com' );
+		$order  = wc_create_order();
+		$order->update_meta_data( '_perfquote_quote_id', $old );
+		$order->save();
+		$this->age(
+			$old,
+			$this->months_ago( 25 ),
+			array(
+				'status'   => 'paid',
+				'order_id' => $order->get_id(),
+			)
+		);
+		$this->age( $recent, $this->months_ago( 23 ), array( 'status' => 'paid' ) );
+
+		$this->handlers->purge();
+
+		$this->assertNull( $this->repository->get( $old ) );
+		$this->assertSame( 0, $this->line_count( $old ) );
+		$this->assertNotNull( $this->repository->get( $recent ) );
+		$this->assertSame( 2, $this->line_count( $recent ) );
+		$kept = wc_get_order( $order->get_id() );
+		$this->assertInstanceOf( \WC_Order::class, $kept );
+		$this->assertSame( (string) $old, (string) $kept->get_meta( '_perfquote_quote_id' ) );
+	}
+
+	public function test_purge_takes_every_status() {
+		foreach ( Repository::STATUSES as $status ) {
+			$id = $this->quote( $status . '@example.com' );
+			$this->age( $id, $this->months_ago( 25 ), array( 'status' => $status ) );
+		}
+		$this->handlers->purge();
+		$this->assertSame( 0, $this->repository->count() );
+	}
+
+	public function test_the_retention_filter_moves_the_cut_off() {
+		$id = $this->quote( 'sam@example.com' );
+		$this->age( $id, gmdate( 'Y-m-d H:i:s', time() - 45 * DAY_IN_SECONDS ) );
+
+		$this->handlers->purge();
+		$this->assertNotNull( $this->repository->get( $id ), 'Kept at the default 24 months.' );
+
+		$one = static function () {
+			return 1;
+		};
+		add_filter( 'perfquote_retention_months', $one );
+		$this->handlers->purge();
+		remove_filter( 'perfquote_retention_months', $one );
+		$this->assertNull( $this->repository->get( $id ) );
+	}
+
+	public function test_cutoff_counts_calendar_months() {
+		$this->assertSame( '2024-12-26 04:00:00', Handlers::cutoff( gmmktime( 4, 0, 0, 12, 26, 2026 ), 24 ) );
+		$this->assertSame( '2026-02-28 10:30:00', Handlers::cutoff( gmmktime( 10, 30, 0, 3, 31, 2026 ), 1 ) );
+		$this->assertSame( '2024-02-29 00:00:00', Handlers::cutoff( gmmktime( 0, 0, 0, 3, 31, 2024 ), 1 ) );
+		$this->assertSame( '2025-12-15 00:00:00', Handlers::cutoff( gmmktime( 0, 0, 0, 1, 15, 2026 ), 1 ) );
+		$this->assertSame( '2016-01-01 00:00:00', Handlers::cutoff( gmmktime( 0, 0, 0, 1, 1, 2026 ), 120 ) );
+	}
+
+	public function test_five_thousand_stale_quotes_are_purged_in_resumable_batches() {
+		global $wpdb;
+		wp_clear_scheduled_hook( Lifecycle::EVENT );
+		$table = Lifecycle::quotes_table();
+		$old   = $this->months_ago( 30 );
+		for ( $i = 0; $i < 25; $i++ ) {
+			$values = array();
+			for ( $j = 0; $j < 200; $j++ ) {
+				$values[] = $wpdb->prepare( "('closed','Bulk','bulk@example.com','USD',%s,%s)", $old, $old );
+			}
+			$wpdb->query( "INSERT INTO {$table} (status,name,email,currency,created_gmt,updated_gmt) VALUES " . implode( ',', $values ) );
+		}
+		$handlers = new Handlers( new Repository( 100000 ), 0.0 );
+		$this->assertSame( 5000, $this->repository->count() );
+
+		$handlers->purge();
+		$this->assertSame( 4800, $this->repository->count() );
+		$this->assertSame( 1, $this->resume_events() );
+
+		for ( $i = 0; $i < 30; $i++ ) {
+			$handlers->purge();
+		}
+		$this->assertSame( 0, $this->repository->count() );
+		$this->assertSame( 1, $this->resume_events() );
+	}
+
+	/**
+	 * Events waiting on the daily hook.
+	 */
+	private function resume_events(): int {
+		$count = 0;
+		foreach ( (array) _get_cron_array() as $hooks ) {
+			if ( isset( $hooks[ Lifecycle::EVENT ] ) ) {
+				$count += count( $hooks[ Lifecycle::EVENT ] );
+			}
+		}
+		return $count;
+	}
 }

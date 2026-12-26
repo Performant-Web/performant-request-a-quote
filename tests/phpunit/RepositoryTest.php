@@ -346,4 +346,20 @@ class RepositoryTest extends WP_UnitTestCase {
 		$this->assertNull( $totals[ $empty ] );
 		$this->assertSame( array(), $this->repository->totals( array() ) );
 	}
+
+	public function test_stale_ids_returns_quotes_before_the_cut_off_oldest_change_first() {
+		$ids = array();
+		for ( $i = 0; $i < 5; $i++ ) {
+			$ids[] = $this->repository->create( $this->quote(), array( $this->line( 7 ) ) );
+		}
+		$this->set_raw( $ids[0], array( 'updated_gmt' => '2020-03-01 00:00:00' ) );
+		$this->set_raw( $ids[1], array( 'updated_gmt' => '2020-01-01 00:00:00' ) );
+		$this->set_raw( $ids[2], array( 'updated_gmt' => '2020-03-01 00:00:00' ) );
+		$this->set_raw( $ids[3], array( 'updated_gmt' => '2021-01-01 00:00:00' ) );
+		$this->set_raw( $ids[4], array( 'updated_gmt' => '2020-06-01 00:00:00' ) );
+
+		$this->assertSame( array( $ids[1], $ids[0], $ids[2], $ids[4] ), $this->repository->stale_ids( '2021-01-01 00:00:00', 10 ) );
+		$this->assertSame( array( $ids[1], $ids[0] ), $this->repository->stale_ids( '2021-01-01 00:00:00', 2 ) );
+		$this->assertSame( array(), $this->repository->stale_ids( '2020-01-01 00:00:00', 10 ) );
+	}
 }
