@@ -188,7 +188,7 @@ Everything below is free and complete: the free tier does the whole job from req
 | `Order\ExpiryGuard` | Refuses payment of an expired quote order; cancels and releases stock on expiry | Converter |
 | `Mail\QuoteEmails` | Two WooCommerce email classes (`Mail\NewRequestEmail` to the shop email, reply-to the shopper, no token or accept link; `Mail\QuoteReadyEmail` to the quote's email only, with the accept link the `perfquote_quote_sent` action passes), templates in `templates/emails/` overridable by the theme under `woocommerce/emails/`; a failed send sets the quote's `last_error` to `Email not sent: …`, a later successful send clears it | Repository, Settings |
 | `Privacy\Handlers` | Exporter, eraser and retention purge via CORE C13 | Repository |
-| `Admin\QuotesScreen` | List, editor, settings, actions, capability and nonce checks (its parts: `QuotesListTable` the list, `QuoteEditor` the editor, `QuoteForm` the editor's input checks, `QuoteActions` the admin-post actions) | Repository, Status, TokenService |
+| `Admin\QuotesScreen` | List, editor, settings, actions, capability and nonce checks (its parts: `QuotesListTable` the list, `QuoteEditor` the editor, `QuoteForm` the editor's input checks, `QuoteActions` the admin-post actions, `Problems` the detected problems with cause and fix at the top of every tab) | Repository, Status, TokenService |
 | `Accept\AcceptPage` | The public accept page and its form | TokenService, Converter |
 | `Accept\AcceptView` | The accept page's HTML: the quote's lines at the quoted prices, note and expiry, WooCommerce's address fields and the refusal messages; decides nothing | Repository |
 | `Plugin\Bootstrap` | Requirement check, HPOS and block checkout declarations, loads each part only where needed | none |

@@ -72,8 +72,9 @@ class QuotesScreen {
 
 		echo '<div class="wrap"><h1 class="wp-heading-inline">' . esc_html__( 'Quotes', 'performant-request-a-quote' ) . '</h1>';
 		self::render_tabs( 'settings' === $tab ? 'settings' : 'quotes' );
+		self::render_problems();
 		if ( ! Lifecycle::ready() ) {
-			echo '<div class="notice notice-error"><p>' . esc_html__( 'The quote tables are missing. Deactivate and activate the plugin to create them.', 'performant-request-a-quote' ) . '</p></div></div>';
+			echo '</div>';
 			return;
 		}
 		if ( 'settings' === $tab ) {
@@ -110,6 +111,20 @@ class QuotesScreen {
 			);
 		}
 		echo '</nav>';
+	}
+
+	/**
+	 * One notice per detected problem: cause, then fix, then a guide link only when there is a guide (design-guidance 14).
+	 */
+	private static function render_problems(): void {
+		foreach ( Problems::detected() as $problem ) {
+			$class = 'full' === $problem['key'] ? 'notice-warning' : 'notice-error';
+			echo '<div class="notice ' . esc_attr( $class ) . '"><p>' . esc_html( $problem['cause'] . ' ' . $problem['fix'] ) . '</p>';
+			if ( '' !== $problem['guide'] ) {
+				echo '<p><a href="' . esc_url( $problem['guide'] ) . '">' . esc_html__( 'Learn more', 'performant-request-a-quote' ) . '</a></p>';
+			}
+			echo '</div>';
+		}
 	}
 
 	/**

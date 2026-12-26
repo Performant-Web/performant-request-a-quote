@@ -157,6 +157,17 @@ class QuotesScreenTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'No quote requests yet.', $html );
 	}
 
+	public function test_a_database_error_shows_its_cause_and_fix_on_every_tab() {
+		Lifecycle::set_state( 'db_error', 'Disk full' );
+		foreach ( array( array(), array( 'tab' => 'settings' ) ) as $get ) {
+			$html = $this->render( $get );
+			$this->assertStringContainsString( 'The quote tables could not be created or updated: Disk full.', $html );
+			$this->assertStringContainsString( 'Deactivate and activate the plugin.', $html );
+			$this->assertStringNotContainsString( 'Learn more', $html );
+		}
+		Lifecycle::set_state( 'db_error', null );
+	}
+
 	public function test_list_page_with_twenty_quotes_stays_within_the_query_budget() {
 		for ( $i = 1; $i <= 20; $i++ ) {
 			$this->add( 'Shopper ' . $i, "q{$i}@example.com", sprintf( '2026-02-%02d 10:00:00', $i ), array(), array( $this->priced_line( 1, '5.00' ) ) );
