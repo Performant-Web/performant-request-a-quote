@@ -34,6 +34,14 @@ test.describe( 'Quote to paid order', () => {
 		await expect( accept ).toContainText( 'Thanks for asking.' );
 		await expect( accept ).toContainText( 'Valid until' );
 
+		const shipTo = page.locator( '#shipping_address_1' );
+		const toggle = page.getByLabel( 'Ship to a different address?' );
+		await expect( shipTo ).toBeHidden();
+		await toggle.check();
+		await expect( shipTo ).toBeVisible();
+		await toggle.uncheck();
+		await expect( shipTo ).toBeHidden();
+
 		await page.locator( '#billing_country' ).selectOption( 'US' );
 		await page.locator( '#billing_first_name' ).fill( 'Ada' );
 		await page.locator( '#billing_last_name' ).fill( 'Buyer' );

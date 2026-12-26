@@ -241,9 +241,10 @@ final class AcceptPage {
 	 * @return array<string,string>
 	 */
 	private static function address( array $post, string $type, bool $with_contact ): array {
-		$keys = array( 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country' );
+		// The phone belongs to both: WooCommerce can make shipping_phone required.
+		$keys = array( 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'phone' );
 		if ( $with_contact ) {
-			$keys = array_merge( $keys, array( 'email', 'phone' ) );
+			$keys[] = 'email';
 		}
 		$address = array();
 		foreach ( $keys as $key ) {
