@@ -11,6 +11,7 @@ use Performant\RequestAQuote\Admin\QuotesScreen;
 use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Settings;
+use Performant\RequestAQuote\Tests\Fixtures\QuoteFixture;
 use WP_UnitTestCase;
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL, WordPress.Security.NonceVerification -- Test setup.
@@ -177,5 +178,38 @@ class QuotesScreenTest extends WP_UnitTestCase {
 		$before = $wpdb->num_queries;
 		$this->render();
 		$this->assertLessThanOrEqual( 25, $wpdb->num_queries - $before );
+	}
+
+	/**
+	 * SPEC §10: the Quotes screen at the row cap, at most 25 queries per render. Times are printed, not asserted:
+	 * the nightly run judges them.
+	 *
+	 * @group large-data
+	 */
+	public function test_list_at_the_row_cap_stays_within_the_query_budget() {
+		global $wpdb;
+		QuoteFixture::bulk( Repository::ROW_CAP );
+		$views = array(
+			'list'   => array(),
+			'sent'   => array( 'status' => 'sent' ),
+			'search' => array( 's' => 'bulk12345@example.com' ),
+		);
+		try {
+			foreach ( $views as $name => $get ) {
+				$before = $wpdb->num_queries;
+				$start  = microtime( true );
+				$html   = $this->render( $get );
+				$ms     = ( microtime( true ) - $start ) * 1000;
+				$count  = $wpdb->num_queries - $before;
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Timings go to the test runner's STDERR, not the site.
+				fwrite( STDERR, sprintf( "\nQuotes at %d, %s: %.0f ms, %d queries\n", Repository::ROW_CAP, $name, $ms, $count ) );
+				$this->assertLessThanOrEqual( 25, $count, $name );
+				$this->assertStringNotContainsString( 'No items found.', $html, $name );
+			}
+			$this->assertStringContainsString( 'bulk12345@example.com', $this->render( $views['search'] ) );
+		} finally {
+			$wpdb->query( 'DELETE FROM ' . Lifecycle::lines_table() );
+			$wpdb->query( 'DELETE FROM ' . Lifecycle::quotes_table() );
+		}
 	}
 }
