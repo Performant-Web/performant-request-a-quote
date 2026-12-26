@@ -1,7 +1,8 @@
 <?php
 /**
- * Test-only: a Sent quote of the quote lab's three products with its accept link, the classic checkout and the
- * Check payments gateway, for quote-to-paid.spec. `wp eval-file <this file>`; prints the link and totals as JSON.
+ * Test-only: a Sent quote of the quote lab's three products with its accept link, the classic or the block cart and
+ * checkout, HPOS on and the Check payments gateway, for quote-to-paid.spec. `wp eval-file <this file> [mode]`:
+ * `classic` (the default) or `block` prints the link and totals as JSON; `restore` only puts the classic pages back.
  *
  * @package Performant\RequestAQuote
  */
@@ -16,19 +17,66 @@ use Performant\RequestAQuote\Tests\Fixtures\StoreFixture;
 require_once dirname( __DIR__, 2 ) . '/fixtures/StoreFixture.php';
 require_once dirname( __DIR__, 2 ) . '/fixtures/QuoteFixture.php';
 
+$perfquote_mode = isset( $args[0] ) ? (string) $args[0] : 'classic';
+
+/**
+ * WooCommerce's own default content for its cart or checkout page, with every inner block, as a new store gets it.
+ *
+ * @param string $which 'cart' or 'checkout'.
+ */
+function perfquote_e2e_block_page( string $which ): string {
+	$method = 'get_' . $which . '_block_content';
+	if ( ! method_exists( 'WC_Install', $method ) ) {
+		return '<!-- wp:woocommerce/' . $which . ' /-->';
+	}
+	$reflection = new ReflectionMethod( 'WC_Install', $method );
+	$reflection->setAccessible( true );
+	return (string) $reflection->invoke( null );
+}
+
+/**
+ * Sets one of WooCommerce's pages' content.
+ *
+ * @param string $option  The page's option, e.g. woocommerce_checkout_page_id.
+ * @param string $content The new content.
+ */
+function perfquote_e2e_page_content( string $option, string $content ): void {
+	wp_update_post(
+		array(
+			'ID'           => (int) get_option( $option ),
+			'post_content' => wp_slash( $content ),
+		)
+	);
+}
+
+// The order-pay page is WooCommerce's own form in both modes (SPEC §11); the checkout block renders it too.
+// The block mode keeps the cart page's earlier content, so `restore` can put it back for the other specs.
+if ( 'block' === $perfquote_mode ) {
+	if ( false === get_option( 'perfquote_e2e_cart_content' ) ) {
+		update_option( 'perfquote_e2e_cart_content', get_post_field( 'post_content', (int) get_option( 'woocommerce_cart_page_id' ) ), false );
+	}
+	perfquote_e2e_page_content( 'woocommerce_cart_page_id', perfquote_e2e_block_page( 'cart' ) );
+	perfquote_e2e_page_content( 'woocommerce_checkout_page_id', perfquote_e2e_block_page( 'checkout' ) );
+} else {
+	perfquote_e2e_page_content( 'woocommerce_checkout_page_id', '<!-- wp:shortcode -->[woocommerce_checkout]<!-- /wp:shortcode -->' );
+}
+if ( 'restore' === $perfquote_mode ) {
+	$perfquote_cart = get_option( 'perfquote_e2e_cart_content' );
+	if ( false !== $perfquote_cart ) {
+		perfquote_e2e_page_content( 'woocommerce_cart_page_id', (string) $perfquote_cart );
+		delete_option( 'perfquote_e2e_cart_content' );
+	}
+	return;
+}
+
 $perfquote_ids = StoreFixture::seed();
 StoreFixture::reset_stock();
 wc_update_product_stock( $perfquote_ids['variations']['M'], 100 );
 StoreFixture::tax( true );
 update_option( 'woocommerce_coming_soon', 'no' );
+// SPEC §12: the main flow runs with HPOS on.
+update_option( 'woocommerce_custom_orders_table_enabled', 'yes' );
 
-// The classic checkout, so the order-pay page is WooCommerce's shortcode form.
-wp_update_post(
-	array(
-		'ID'           => (int) get_option( 'woocommerce_checkout_page_id' ),
-		'post_content' => '<!-- wp:shortcode -->[woocommerce_checkout]<!-- /wp:shortcode -->',
-	)
-);
 $perfquote_cheque            = (array) get_option( 'woocommerce_cheque_settings', array() );
 $perfquote_cheque['enabled'] = 'yes';
 update_option( 'woocommerce_cheque_settings', $perfquote_cheque );
@@ -67,5 +115,10 @@ echo wp_json_encode(
 		'quote'    => $perfquote_quote,
 		'link'     => AcceptPage::url( (string) $perfquote_token ),
 		'subtotal' => $perfquote_total,
+		'mode'     => $perfquote_mode,
+		'hpos'     => get_option( 'woocommerce_custom_orders_table_enabled' ),
+		'simple'   => $perfquote_ids['simple'],
+		'price'    => (float) wc_get_product( $perfquote_ids['simple'] )->get_price(),
+		'checkout' => wc_get_checkout_url(),
 	)
 );
