@@ -8,6 +8,7 @@
 namespace Performant\RequestAQuote\Tests;
 
 use Performant\RequestAQuote\Lifecycle;
+use Performant\RequestAQuote\Privacy\Handlers;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Request\FormHandler;
 use Performant\RequestAQuote\Request\SpamGuard;
@@ -90,5 +91,19 @@ class NoOutboundTest extends WP_UnitTestCase {
 		$this->assertCount( 2, tests_retrieve_phpmailer_instance()->mock_sent );
 		$this->assertSame( array(), $this->requests );
 		reset_phpmailer_instance();
+	}
+
+	public function test_privacy_export_and_erase_send_nothing() {
+		$repository = new Repository();
+		$quote      = array(
+			'name'  => 'Ada Lovelace',
+			'email' => 'privacy-outbound@example.com',
+		);
+		$this->assertIsInt( $repository->create( $quote, array() ) );
+		$handlers = new Handlers( $repository );
+
+		$this->assertCount( 1, $handlers->export( 'privacy-outbound@example.com', 1 )['data'] );
+		$this->assertTrue( $handlers->erase( 'privacy-outbound@example.com', 1 )['items_removed'] );
+		$this->assertSame( array(), $this->requests );
 	}
 }
