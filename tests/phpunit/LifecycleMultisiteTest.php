@@ -29,7 +29,7 @@ class LifecycleMultisiteTest extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		if ( ! is_multisite() ) {
-			$this->markTestSkipped( 'Multisite only.' );
+			$this->markTestSkipped( 'Multisite only: runs in the multisite PHPUnit step (bin/check --gate), skipped in the single-site run.' );
 		}
 	}
 
