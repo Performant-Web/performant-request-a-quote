@@ -30,6 +30,7 @@ final class Plugin {
 
 		Lifecycle::register();
 		Privacy\Handlers::register();
+		Admin\Diagnostics::register();
 
 		add_action(
 			'rest_api_init',

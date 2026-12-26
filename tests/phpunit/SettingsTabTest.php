@@ -176,4 +176,12 @@ class SettingsTabTest extends WP_UnitTestCase {
 		}
 		$this->assertStringContainsString( $notice, $this->render() );
 	}
+
+	public function test_prints_the_labelled_read_only_diagnostics_and_the_button() {
+		$html = $this->render();
+		$this->assertStringContainsString( 'Copy diagnostics', $html );
+		$this->assertMatchesRegularExpression( '/<label[^>]*for="perfquote-diagnostics-text"/', $html );
+		$this->assertMatchesRegularExpression( '/<textarea[^>]*id="perfquote-diagnostics-text"[^>]*readonly/', $html );
+		$this->assertStringContainsString( 'id="perfquote-diagnostics-copy"', $html );
+	}
 }
