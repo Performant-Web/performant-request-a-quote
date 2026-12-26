@@ -7,6 +7,7 @@
 
 namespace Performant\RequestAQuote\Request;
 
+use Performant\RequestAQuote\Admin\Problems;
 use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Quote\Repository;
 
@@ -234,9 +235,11 @@ final class FormHandler {
 		);
 		$id    = $this->repository->create( $quote, $kept );
 		if ( is_wp_error( $id ) ) {
-			return 'perfquote_full' === $id->get_error_code()
-				? $this->result( 'full', __( "This store can't take quote requests right now. Please contact the store directly.", 'performant-request-a-quote' ) )
-				: $this->result( 'error', $this->save_failed() );
+			if ( 'perfquote_full' !== $id->get_error_code() ) {
+				return $this->result( 'error', $this->save_failed() );
+			}
+			Problems::record_full();
+			return $this->result( 'full', __( "This store can't take quote requests right now. Please contact the store directly.", 'performant-request-a-quote' ) );
 		}
 		$this->guard->record( $fields['email'], $ip );
 		do_action( 'perfquote_request_created', $id );
