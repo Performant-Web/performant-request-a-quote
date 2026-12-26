@@ -22,10 +22,10 @@ final class Settings {
 	const KEY = 'perfquote_settings';
 
 	/**
-	 * Autoload off: the button and quote page are read on product pages only through this class, and the option
-	 * is not needed on every request (SPEC §9, §10).
+	 * Autoload on: six small values, read on every product and shop page to decide on the button. Autoloaded, they
+	 * come with the one query WordPress already makes, so those pages stay at +0 queries (SPEC §9, §10).
 	 */
-	const AUTOLOAD = false;
+	const AUTOLOAD = true;
 
 	/**
 	 * Defaults for each key; a store with no change works (F9, design-guidance 13).

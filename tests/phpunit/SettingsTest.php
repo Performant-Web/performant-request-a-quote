@@ -130,14 +130,15 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertSame( 1, Settings::retention_months() );
 	}
 
-	public function test_option_is_stored_with_autoload_off() {
+	public function test_option_is_stored_with_autoload_on() {
 		Settings::save( array( 'expiry_days' => 20 ) );
 
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery -- reads the autoload column itself.
 		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM $wpdb->options WHERE option_name = %s", Settings::KEY ) );
-		// WordPress 6.6+ writes 'off' (or 'auto-off'); older versions wrote 'no'.
-		$this->assertContains( $autoload, array( 'no', 'off', 'auto-off' ) );
+		// WordPress 6.6+ writes 'on' (or 'auto-on', 'auto'); older versions wrote 'yes'.
+		$this->assertContains( $autoload, array( 'yes', 'on', 'auto-on', 'auto' ) );
+		$this->assertTrue( Settings::AUTOLOAD );
 	}
 
 	public function test_quote_page_url_is_empty_unless_a_published_page_is_chosen() {
