@@ -8,6 +8,7 @@
  */
 
 use Performant\RequestAQuote\Accept\AcceptPage;
+use Performant\RequestAQuote\Catalog\QuoteOnly;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Quote\TokenService;
 use Performant\RequestAQuote\Settings;
@@ -49,6 +50,12 @@ function perfquote_e2e_page_content( string $option, string $content ): void {
 	);
 }
 
+// The org suite's specs delete every page (requestUtils.deleteAllPages), WooCommerce's cart and checkout pages included,
+// and the order-pay URL is the checkout page's: bring back any that is missing, so this spec doesn't depend on the order.
+if ( class_exists( 'WC_Install' ) ) {
+	WC_Install::create_pages();
+}
+
 // The order-pay page is WooCommerce's own form in both modes (SPEC §11); the checkout block renders it too.
 // The block mode keeps the cart page's earlier content, so `restore` can put it back for the other specs.
 if ( 'block' === $perfquote_mode ) {
@@ -71,6 +78,10 @@ if ( 'restore' === $perfquote_mode ) {
 
 $perfquote_ids = StoreFixture::seed();
 StoreFixture::reset_stock();
+// catalog-setup.php, run by earlier specs, leaves the simple product quote-only; the block run's normal purchase needs it plain.
+$perfquote_simple = wc_get_product( $perfquote_ids['simple'] );
+$perfquote_simple->delete_meta_data( QuoteOnly::META_KEY );
+$perfquote_simple->save();
 wc_update_product_stock( $perfquote_ids['variations']['M'], 100 );
 StoreFixture::tax( true );
 update_option( 'woocommerce_coming_soon', 'no' );

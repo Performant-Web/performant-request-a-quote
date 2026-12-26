@@ -222,12 +222,19 @@ class MailTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'View and accept your quote', $sent[0]['body'] );
 	}
 
-	public function test_the_emails_are_listed_in_the_admin_but_not_built_on_a_front_end_page() {
+	public function test_the_emails_are_built_only_on_the_wc_settings_screen_and_not_on_other_admin_screens() {
 		$front = apply_filters( 'woocommerce_email_classes', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
 		$this->assertArrayNotHasKey( 'perfquote_new_request', $front );
 
+		// The posts list reads each email's settings option on every load (SPEC §10: other admin screens add no query).
+		set_current_screen( 'edit-post' );
+		$other = apply_filters( 'woocommerce_email_classes', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
+		$this->assertArrayNotHasKey( 'perfquote_new_request', $other );
+
 		set_current_screen( 'woocommerce_page_wc-settings' );
-		$admin = apply_filters( 'woocommerce_email_classes', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
+		$_GET['page'] = 'wc-settings';
+		$admin        = apply_filters( 'woocommerce_email_classes', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's hook.
+		unset( $_GET['page'] );
 		set_current_screen( 'front' );
 
 		$this->assertInstanceOf( NewRequestEmail::class, $admin['perfquote_new_request'] );
