@@ -7,20 +7,25 @@
 
 namespace Performant\RequestAQuote\Privacy;
 
+use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Quote\Status;
 use Performant\RequestAQuote\Quote\TokenService;
 use Performant\RequestAQuote\Settings;
 
 /**
- * Adds our quotes to WordPress's privacy tools (Tools → Export / Erase Personal Data). No CORE library is vendored
- * here, so CORE C13 is written with WordPress's own APIs. Orders are left to WooCommerce's own exporter and eraser.
+ * Adds our quotes to WordPress's privacy tools (Tools → Export / Erase Personal Data) and deletes quotes past the
+ * retention on the daily event. No CORE library is vendored here, so CORE C13 is written with WordPress's own APIs.
+ * Orders are left to WooCommerce's own exporter and eraser, and stay when their quote is purged (SPEC §14).
  */
 class Handlers {
 
 	const ID       = 'performant-request-a-quote';
 	const GROUP_ID = 'perfquote-quotes';
 	const PAGE     = 50;
+	const BATCH    = 200;
+	const BUDGET   = 20.0;
+	const RESUME   = 60;
 
 	/**
 	 * Quote store.
@@ -30,12 +35,21 @@ class Handlers {
 	private $repository;
 
 	/**
+	 * Seconds one purge run may take once it has done a batch.
+	 *
+	 * @var float
+	 */
+	private $budget;
+
+	/**
 	 * Builds the handlers.
 	 *
 	 * @param Repository $repository Quote store.
+	 * @param float      $budget     Seconds a purge run may take.
 	 */
-	public function __construct( Repository $repository ) {
+	public function __construct( Repository $repository, float $budget = self::BUDGET ) {
 		$this->repository = $repository;
+		$this->budget     = $budget;
 	}
 
 	/**
@@ -46,6 +60,54 @@ class Handlers {
 		add_filter( 'wp_privacy_personal_data_exporters', array( $handlers, 'add_exporter' ) );
 		add_filter( 'wp_privacy_personal_data_erasers', array( $handlers, 'add_eraser' ) );
 		add_action( 'admin_init', array( self::class, 'add_policy_text' ) );
+		add_action( Lifecycle::EVENT, array( $handlers, 'purge' ) );
+	}
+
+	/**
+	 * The daily retention purge: delete quotes of every status, with their lines, last changed before the cut-off
+	 * (SPEC F7), in batches; when time runs out, resume a minute later (SPEC §10).
+	 */
+	public function purge(): void {
+		$start  = microtime( true );
+		$cutoff = self::cutoff( time(), Settings::retention_months() );
+		do {
+			$ids = $this->repository->stale_ids( $cutoff, self::BATCH );
+			if ( $ids && ! $this->repository->delete( $ids ) ) {
+				return; // A database error: stop here rather than loop on the same rows; tomorrow's run tries again.
+			}
+			$more = count( $ids ) >= self::BATCH;
+		} while ( $more && ( microtime( true ) - $start ) < $this->budget );
+		if ( $more ) {
+			self::resume();
+		}
+	}
+
+	/**
+	 * The retention cut-off: $months calendar months before $now, in UTC. The day is kept, or the target month's
+	 * last day when it is shorter (31 March less one month is 28 or 29 February, not 3 March).
+	 *
+	 * @param int $now    Unix time.
+	 * @param int $months Months kept.
+	 * @return string GMT datetime, 'Y-m-d H:i:s'.
+	 */
+	public static function cutoff( int $now, int $months ): string {
+		$index = (int) gmdate( 'Y', $now ) * 12 + (int) gmdate( 'n', $now ) - 1 - $months;
+		$year  = intdiv( $index, 12 );
+		$month = $index % 12 + 1;
+		$first = gmmktime( 0, 0, 0, $month, 1, $year );
+		$day   = min( (int) gmdate( 'j', $now ), (int) gmdate( 't', (int) $first ) );
+		return sprintf( '%04d-%02d-%02d %s', $year, $month, $day, gmdate( 'H:i:s', $now ) );
+	}
+
+	/**
+	 * One run on the daily event a minute from now, unless one is already due by then (the same event carries
+	 * Order\ExpiryGuard's resume, and that run purges too).
+	 */
+	private static function resume(): void {
+		$next = wp_next_scheduled( Lifecycle::EVENT );
+		if ( false === $next || $next > time() + self::RESUME ) {
+			wp_schedule_single_event( time() + self::RESUME, Lifecycle::EVENT );
+		}
 	}
 
 	/**
