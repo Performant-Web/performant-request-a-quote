@@ -146,6 +146,136 @@ final class QuoteDocument {
 	}
 
 	/**
+	 * The file a PDF plugin made for the quote being emailed; read by attach().
+	 *
+	 * @var string
+	 */
+	private static $file = '';
+
+	/**
+	 * What a PDF plugin gets for one quote (F10). Never the token, its hash, the accept link or the order.
+	 *
+	 * @param array<string,mixed>            $quote A quote.
+	 * @param array<int,array<string,mixed>> $lines Its lines, as Repository::lines() returns them.
+	 * @return array<string,mixed>
+	 */
+	public static function data( array $quote, array $lines ): array {
+		$items    = array();
+		$subtotal = 0.0;
+		foreach ( $lines as $line ) {
+			$price = null === $line['unit_price'] || '' === $line['unit_price'] ? null : (float) $line['unit_price'];
+			$total = null === $price ? null : $price * (int) $line['quantity'];
+
+			$items[] = array(
+				'name'         => (string) $line['name'],
+				'product_id'   => (int) $line['product_id'],
+				'variation_id' => (int) $line['variation_id'],
+				'quantity'     => (int) $line['quantity'],
+				'unit_price'   => $price,
+				'total'        => $total,
+			);
+
+			$subtotal += (float) $total;
+		}
+		$shipping = $quote['shipping_amount'] ?? null;
+		return array(
+			'id'                 => (int) $quote['id'],
+			'number'             => (string) $quote['id'],
+			'store_name'         => (string) get_bloginfo( 'name' ),
+			'customer_name'      => (string) $quote['name'],
+			'customer_email'     => (string) $quote['email'],
+			'currency'           => (string) $quote['currency'],
+			'prices_include_tax' => ! empty( $quote['prices_include_tax'] ),
+			'sent_gmt'           => (string) ( $quote['sent_gmt'] ?? '' ),
+			'expires_gmt'        => (string) ( $quote['expires_gmt'] ?? '' ),
+			'store_note'         => (string) ( $quote['store_note'] ?? '' ),
+			'shipping_amount'    => null === $shipping || '' === $shipping ? null : (float) $shipping,
+			'subtotal'           => round( $subtotal, 4 ),
+			'lines'              => $items,
+		);
+	}
+
+	/**
+	 * Ask a PDF plugin for the quote's file, only when one is listening. '' when there is no usable file.
+	 *
+	 * @param int $quote_id Quote id.
+	 */
+	public static function file_for( int $quote_id ): string {
+		self::$file = '';
+		if ( ! has_filter( 'perfquote_quote_document_data' ) ) {
+			return '';
+		}
+		$repository = new Repository();
+		$quote      = $repository->get( $quote_id );
+		if ( null === $quote ) {
+			return '';
+		}
+		/**
+		 * Filters a quote's data so a PDF plugin can make a file of it for the "Your quote" email (F10).
+		 *
+		 * Runs only when that email is sent. Return the path of a readable local file to attach it; return
+		 * anything else (the array, null) for no file. The file stays yours: we never delete it.
+		 *
+		 * @param array    $data {
+		 *     The quote. Never holds the token, its hash, the accept link or the order.
+		 *
+		 *     @type int        $id                 Quote id.
+		 *     @type string     $number             Quote number as shown.
+		 *     @type string     $store_name         Site name.
+		 *     @type string     $customer_name      Shopper's name.
+		 *     @type string     $customer_email     Shopper's email.
+		 *     @type string     $currency           Currency code.
+		 *     @type bool       $prices_include_tax Whether the prices include tax.
+		 *     @type string     $sent_gmt           Sent date, GMT (Y-m-d H:i:s), or ''.
+		 *     @type string     $expires_gmt        Expiry date, GMT (Y-m-d H:i:s), or ''.
+		 *     @type string     $store_note         The store's note.
+		 *     @type float|null $shipping_amount    Shipping, or null.
+		 *     @type float      $subtotal           Sum of the line totals.
+		 *     @type array[]    $lines              In order: name, product_id, variation_id, quantity, unit_price, total.
+		 * }
+		 * @param int      $quote_id Quote id.
+		 */
+		self::$file = self::path( apply_filters( 'perfquote_quote_document_data', self::data( $quote, $repository->lines( $quote_id ) ), $quote_id ) );
+		return self::$file;
+	}
+
+	/**
+	 * The filter's return as a file path, or '' when it is not one we can attach.
+	 *
+	 * @param mixed $result What the filter returned.
+	 */
+	private static function path( $result ): string {
+		return self::usable( $result ) ? $result : '';
+	}
+
+	/**
+	 * A non-empty local path to a readable file: no URL or stream wrapper, no directory.
+	 *
+	 * @param mixed $path What the filter returned.
+	 * @phpstan-assert-if-true non-empty-string $path
+	 */
+	private static function usable( $path ): bool {
+		return is_string( $path ) && '' !== $path && false === strpos( $path, '://' ) && is_file( $path ) && is_readable( $path );
+	}
+
+	/**
+	 * The woocommerce_email_attachments callback: add the file to the "Your quote" email only.
+	 *
+	 * @param mixed  $attachments  Attachments so far.
+	 * @param string $email_id     The email's id.
+	 * @param mixed  $email_object The email's object.
+	 * @param mixed  $email        The email.
+	 * @return array<int|string,mixed>
+	 */
+	public static function attach( $attachments, $email_id, $email_object = null, $email = null ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- WooCommerce passes them.
+		$attachments = is_array( $attachments ) ? $attachments : array();
+		if ( 'perfquote_quote_ready' === $email_id && '' !== self::$file ) {
+			$attachments[] = self::$file;
+		}
+		return $attachments;
+	}
+
+	/**
 	 * The "Print or save this quote" button, hidden until the script shows it.
 	 */
 	public static function button(): string {
