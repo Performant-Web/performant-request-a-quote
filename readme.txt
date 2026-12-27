@@ -13,7 +13,32 @@ Shoppers ask for a price; you answer with prices and an expiry, and they accept 
 
 Performant Request a Quote is in development and not yet released.
 
+= Print or save a quote =
+
+The shopper can print their quote from the accept page, and the store can print it from the quote editor. The browser's "Save as PDF" makes the file. The plugin makes no PDF file itself.
+
+= Expiry reminders =
+
+One email is sent to the shopper before a quote or its unpaid order expires. Set how many days before under WooCommerce → Quotes → Settings; 0 turns it off. The email's text is editable under WooCommerce → Settings → Emails.
+
+= No external services =
+
+The plugin sends nothing to outside services. Quote emails go only to the shopper and the store's own address.
+
+= For developers =
+
+* Filter `perfquote_quote_document_data`: receives the quote's data (never the access token). Return a file path to attach that file to the "Your quote" email.
+* Filter `perfquote_reminder_days`: changes the number of days before expiry for the reminder.
+* Action `perfquote_reminder_sent`: runs after a reminder is sent, with the quote's ID.
+
 == Changelog ==
+
+= 0.2.0 =
+* In development.
+* Print view of a quote on the accept page ("Print or save this quote") and Print from the quote editor for users who can manage WooCommerce; print styles hide the buttons.
+* Filter `perfquote_quote_document_data` hands the quote's data to a PDF plugin, which may return a file to attach to the "Your quote" email.
+* Settings: Reminder days before expiry (0 to 30, default 3).
+* Expiry reminder: one WooCommerce email per quote version to the shopper, sent once a day, 200 per run; only for a sent quote, or an accepted one whose order is still unpaid.
 
 = 0.1.0 =
 * In development.
