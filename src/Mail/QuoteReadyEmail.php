@@ -7,6 +7,7 @@
 
 namespace Performant\RequestAQuote\Mail;
 
+use Performant\RequestAQuote\Accept\QuoteDocument;
 use Performant\RequestAQuote\Quote\Repository;
 
 /**
@@ -84,14 +85,25 @@ class QuoteReadyEmail extends \WC_Email {
 		$this->placeholders['{quote_number}'] = (string) $quote_id;
 
 		$this->setup_locale();
-		$sent = QuoteEmails::record(
-			$quote_id,
-			(string) $quote['last_error'],
-			function () {
-				return $this->send( $this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments() );
+		// The PDF plugin's file goes on this email only: hooked just for this send (F10).
+		$attach = '' !== QuoteDocument::file_for( $quote_id );
+		if ( $attach ) {
+			add_filter( 'woocommerce_email_attachments', array( QuoteDocument::class, 'attach' ), 10, 4 );
+		}
+		try {
+			$sent = QuoteEmails::record(
+				$quote_id,
+				(string) $quote['last_error'],
+				function () {
+					return $this->send( $this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments() );
+				}
+			);
+		} finally {
+			if ( $attach ) {
+				remove_filter( 'woocommerce_email_attachments', array( QuoteDocument::class, 'attach' ), 10 );
 			}
-		);
-		$this->restore_locale();
+			$this->restore_locale();
+		}
 		return $sent;
 	}
 

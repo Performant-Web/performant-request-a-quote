@@ -148,6 +148,28 @@ class MailTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( esc_url( self::ACCEPT ), $body );
 	}
 
+	public function test_a_document_attachment_leaves_the_recipients_unchanged() {
+		Settings::save( array( 'shop_email' => 'store@example.com' ) );
+		$id   = $this->quote();
+		$file = wp_tempnam( 'perfquote-doc.pdf' );
+		file_put_contents( $file, '%PDF-1.4 test' );
+		$pdf = static function () use ( $file ) {
+			return $file;
+		};
+		add_filter( 'perfquote_quote_document_data', $pdf );
+
+		do_action( 'perfquote_quote_sent', $id, self::ACCEPT );
+
+		remove_filter( 'perfquote_quote_document_data', $pdf );
+		unlink( $file );
+		$sent = $this->sent();
+		$this->assertCount( 1, $sent );
+		$this->assertSame( array( array( 'ada@example.com', '' ) ), $sent[0]['to'] );
+		$this->assertSame( array(), $sent[0]['cc'] );
+		$this->assertSame( array(), $sent[0]['bcc'] );
+		$this->assertSame( array( $file ), array_column( tests_retrieve_phpmailer_instance()->getAttachments(), 0 ) );
+	}
+
 	public function test_the_note_is_escaped_in_both_emails() {
 		$id = $this->quote();
 
