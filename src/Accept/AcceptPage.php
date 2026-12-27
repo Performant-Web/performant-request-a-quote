@@ -155,7 +155,8 @@ final class AcceptPage {
 		if ( 'sent' !== $state || null === $quote ) {
 			return self::generic();
 		}
-		return '<div class="perfquote-accept">' . AcceptView::message( self::$error ) . AcceptView::quote( $quote ) . AcceptView::form( $quote, $token, self::nonce_action( $quote ) ) . '</div>';
+		QuoteDocument::enqueue();
+		return '<div class="perfquote-accept">' . AcceptView::message( self::$error ) . QuoteDocument::html( $quote ) . QuoteDocument::button() . AcceptView::form( $quote, $token, self::nonce_action( $quote ) ) . '</div>';
 	}
 
 	/**
