@@ -16,6 +16,7 @@ use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Quote\TokenService;
 use Performant\RequestAQuote\Tests\Fixtures\QuoteFixture;
 use Performant\RequestAQuote\Tests\Fixtures\StoreFixture;
+use WPDieException;
 use WP_UnitTestCase;
 
 // phpcs:disable WordPress.Security.NonceVerification, WordPress.NamingConventions.PrefixAllGlobals, WordPress.WP.GlobalVariablesOverride.Prohibited -- Tests set $_GET and reset the asset globals.
@@ -182,5 +183,63 @@ class QuoteDocumentTest extends WP_UnitTestCase {
 		list( $big ) = $this->sent( 100 );
 		$html        = QuoteDocument::html( $this->quote( $big ) );
 		$this->assertSame( 100, substr_count( $html, '<tr><td>' ) );
+	}
+
+	/**
+	 * Signs in as a shop manager and asks for the admin print page with the given nonce (default: a valid one).
+	 *
+	 * @param int    $id    Quote id.
+	 * @param string $nonce Nonce; '' for a valid one for this quote.
+	 */
+	private function print_as_manager( int $id, string $nonce = '' ): string {
+		$user = new \WP_User( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$user->add_cap( 'manage_woocommerce' );
+		wp_set_current_user( $user->ID );
+		$_GET     = array(
+			'action' => 'perfquote_print',
+			'quote'  => (string) $id,
+		);
+		$_REQUEST = $_GET + array( '_wpnonce' => '' === $nonce ? wp_create_nonce( 'perfquote_print_' . $id ) : $nonce );
+		return QuoteDocument::print_page( $id );
+	}
+
+	public function test_print_page_is_a_full_page_with_the_same_document_for_a_sent_paid_and_expired_quote() {
+		list( $sent, $token ) = $this->sent();
+		list( $paid )         = $this->sent();
+		( new Repository() )->update( $paid, array( 'status' => 'paid' ) );
+		list( $expired ) = $this->sent();
+		( new Repository() )->update( $expired, array( 'status' => 'expired' ) );
+
+		foreach ( array( $sent, $paid, $expired ) as $id ) {
+			$quote = $this->quote( $id );
+			$html  = $this->print_as_manager( $id );
+			$this->assertStringStartsWith( '<!DOCTYPE html>', $html );
+			$this->assertStringContainsString( '<title>Quote #' . $id . '</title>', $html );
+			$this->assertStringContainsString( QuoteDocument::html( $quote ), $html );
+			$this->assertStringContainsString( QuoteDocument::STYLE, $html );
+			$this->assertStringContainsString( 'window.print()', $html );
+			$this->assertStringNotContainsString( 'perfquote=', $html );
+			$this->assertStringNotContainsString( (string) $quote['token_hash'], $html );
+		}
+		$this->assertStringNotContainsString( $token, $this->print_as_manager( $sent ) );
+	}
+
+	public function test_print_refuses_a_bad_nonce() {
+		list( $id ) = $this->sent();
+		$this->expectException( WPDieException::class );
+		$this->print_as_manager( $id, 'not-a-nonce' );
+	}
+
+	public function test_print_refuses_an_unknown_quote() {
+		$this->expectException( WPDieException::class );
+		$this->expectExceptionMessage( 'That quote could not be found.' );
+		$this->print_as_manager( 999999 );
+	}
+
+	public function test_print_refuses_a_quote_with_an_unpriced_line_and_prints_nothing() {
+		$id = QuoteFixture::create( 2 );
+		$this->expectException( WPDieException::class );
+		$this->expectExceptionMessage( 'Enter a price for every line before printing.' );
+		$this->print_as_manager( $id );
 	}
 }

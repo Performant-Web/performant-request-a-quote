@@ -7,6 +7,7 @@
 
 namespace Performant\RequestAQuote\Tests;
 
+use Performant\RequestAQuote\Accept\QuoteDocument;
 use Performant\RequestAQuote\Admin\QuoteActions;
 use Performant\RequestAQuote\Admin\QuotesScreen;
 use Performant\RequestAQuote\Admin\SettingsTab;
@@ -209,5 +210,32 @@ class CapabilityTest extends WP_UnitTestCase {
 
 		$this->assertTrue( $this->post_settings( 'not-a-nonce' ) );
 		$this->assertSame( $before, get_option( Settings::KEY ) );
+	}
+
+	/**
+	 * Printing a quote is for manage_woocommerce only: a subscriber, a customer and a guest, each with a valid
+	 * nonce, get the capability error and no quote data (SPEC §6.11).
+	 */
+	public function test_print_refuses_a_subscriber_a_customer_and_a_guest() {
+		$_GET     = array(
+			'action' => 'perfquote_print',
+			'quote'  => (string) $this->quote_id,
+		);
+		$_REQUEST = $_GET + array( '_wpnonce' => wp_create_nonce( 'perfquote_print_' . $this->quote_id ) );
+		$people   = array(
+			self::factory()->user->create( array( 'role' => 'subscriber' ) ),
+			self::factory()->user->create( array( 'role' => 'customer' ) ),
+			0,
+		);
+		foreach ( $people as $person ) {
+			wp_set_current_user( $person );
+			try {
+				QuoteDocument::print_page( $this->quote_id );
+				$this->fail( 'A user without manage_woocommerce printed a quote.' );
+			} catch ( WPDieException $e ) {
+				$this->assertStringContainsString( 'not allowed to manage quotes', $e->getMessage() );
+				$this->assertStringNotContainsString( 'Secret Shopper', $e->getMessage() );
+			}
+		}
 	}
 }
