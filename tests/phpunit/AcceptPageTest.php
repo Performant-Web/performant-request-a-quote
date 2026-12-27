@@ -141,6 +141,19 @@ class AcceptPageTest extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'noindex', apply_filters( 'wp_robots', array() ) );
 	}
 
+	public function test_the_link_with_the_print_view_still_sends_no_store_noindex_and_no_referrer() {
+		list( , $token ) = $this->sent();
+
+		$_GET[ AcceptPage::QUERY ] = $token;
+		AcceptPage::template_redirect();
+		$html = AcceptPage::render( $token );
+		$this->assertStringContainsString( 'perfquote-document', $html );
+		$this->assertStringContainsString( 'perfquote-print', $html );
+		$this->assertStringContainsString( 'no-store', AcceptPage::$headers['Cache-Control'] );
+		$this->assertSame( 'noindex, nofollow', AcceptPage::$headers['X-Robots-Tag'] );
+		$this->assertSame( 'no-referrer', AcceptPage::$headers['Referrer-Policy'] );
+	}
+
 	public function test_a_page_without_the_link_sends_nothing() {
 		AcceptPage::template_redirect();
 		$this->assertSame( array(), AcceptPage::$headers );
