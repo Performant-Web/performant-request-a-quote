@@ -10,6 +10,7 @@ namespace Performant\RequestAQuote\Tests;
 use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Mail\NewRequestEmail;
 use Performant\RequestAQuote\Mail\QuoteReadyEmail;
+use Performant\RequestAQuote\Mail\ReminderEmail;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Settings;
 use Performant\RequestAQuote\Tests\Fixtures\StoreFixture;
@@ -43,7 +44,7 @@ class MailTest extends WP_UnitTestCase {
 
 	public function tear_down() {
 		if ( '' !== $this->theme_dir ) {
-			unlink( $this->theme_dir . '/woocommerce/emails/perfquote-quote-ready.php' );
+			array_map( 'unlink', (array) glob( $this->theme_dir . '/woocommerce/emails/*.php' ) );
 			@rmdir( $this->theme_dir . '/woocommerce/emails' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 			@rmdir( $this->theme_dir . '/woocommerce' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 			@rmdir( $this->theme_dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
@@ -223,17 +224,7 @@ class MailTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_theme_template_replaces_ours() {
-		$this->theme_dir = get_temp_dir() . 'perfquote-theme-' . wp_generate_password( 8, false );
-		wp_mkdir_p( $this->theme_dir . '/woocommerce/emails' );
-		file_put_contents( $this->theme_dir . '/woocommerce/emails/perfquote-quote-ready.php', '<?php echo "THEME OVERRIDE ", esc_html( $accept_url );' );
-		$dir = $this->theme_dir;
-		add_filter(
-			'stylesheet_directory',
-			static function () use ( $dir ) {
-				return $dir;
-			}
-		);
-		wp_cache_flush();
+		$this->use_theme_template( 'perfquote-quote-ready.php', '<?php echo "THEME OVERRIDE ", esc_html( $accept_url );' );
 		$id = $this->quote();
 
 		do_action( 'perfquote_quote_sent', $id, self::ACCEPT );
@@ -242,6 +233,26 @@ class MailTest extends WP_UnitTestCase {
 		$this->assertCount( 1, $sent );
 		$this->assertStringContainsString( 'THEME OVERRIDE', $sent[0]['body'] );
 		$this->assertStringNotContainsString( 'View and accept your quote', $sent[0]['body'] );
+	}
+
+	/**
+	 * A theme with one WooCommerce email template.
+	 *
+	 * @param string $file     File name under woocommerce/emails/.
+	 * @param string $contents Its PHP.
+	 */
+	private function use_theme_template( string $file, string $contents ): void {
+		$this->theme_dir = get_temp_dir() . 'perfquote-theme-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $this->theme_dir . '/woocommerce/emails' );
+		file_put_contents( $this->theme_dir . '/woocommerce/emails/' . $file, $contents );
+		$dir = $this->theme_dir;
+		add_filter(
+			'stylesheet_directory',
+			static function () use ( $dir ) {
+				return $dir;
+			}
+		);
+		wp_cache_flush();
 	}
 
 	public function test_the_emails_are_built_only_on_the_wc_settings_screen_and_not_on_other_admin_screens() {
@@ -262,5 +273,128 @@ class MailTest extends WP_UnitTestCase {
 		$this->assertInstanceOf( NewRequestEmail::class, $admin['perfquote_new_request'] );
 		$this->assertInstanceOf( QuoteReadyEmail::class, $admin['perfquote_quote_ready'] );
 		$this->assertTrue( $admin['perfquote_quote_ready']->is_customer_email() );
+		$this->assertInstanceOf( ReminderEmail::class, $admin['perfquote_reminder'] );
+		$this->assertTrue( $admin['perfquote_reminder']->is_customer_email() );
+		$this->assertArrayNotHasKey( 'perfquote_reminder', $front );
+	}
+
+	/**
+	 * A reminder email as it is built for a send, with WooCommerce's mailer loaded.
+	 */
+	private function reminder(): ReminderEmail {
+		WC()->mailer();
+		return new ReminderEmail();
+	}
+
+	public function test_a_reminder_goes_to_the_shopper_only_without_a_token_or_any_link() {
+		Settings::save( array( 'shop_email' => 'store@example.com' ) );
+		// The default footer links to WooCommerce; this checks our own content has no link.
+		update_option( 'woocommerce_email_footer_text', '{site_title}' );
+		$id    = $this->quote();
+		$email = $this->reminder();
+
+		$this->assertTrue( $email->trigger( $id ) );
+
+		$sent = $this->sent();
+		$this->assertCount( 1, $sent );
+		$this->assertSame( array( array( 'ada@example.com', '' ) ), $sent[0]['to'] );
+		$this->assertSame( array(), $sent[0]['cc'] );
+		$this->assertSame( array(), $sent[0]['bcc'] );
+		$this->assertStringNotContainsStringIgnoringCase( 'Cc:', $sent[0]['header'] );
+		$this->assertStringNotContainsStringIgnoringCase( 'Bcc:', $sent[0]['header'] );
+		$expected_date = wp_date( get_option( 'date_format' ), strtotime( '2027-01-31 12:00:00 UTC' ) );
+		$this->assertSame( 'Your quote #' . $id . ' expires on ' . $expected_date, $sent[0]['subject'] );
+		$bodies = array( $sent[0]['body'], $email->get_content_html(), $email->get_content_plain() );
+		foreach ( $bodies as $body ) {
+			$this->assertStringContainsString( 'expires on ' . $expected_date, $body );
+			$this->assertStringContainsString( '#' . $id, $body );
+			$this->assertStringContainsString( 'use the link in the quote email we sent you', $body );
+			$this->assertStringNotContainsString( 'perfquote=', $body );
+			$this->assertStringNotContainsString( 'href', $body );
+			$this->assertStringNotContainsString( '://', $body );
+			$this->assertStringNotContainsString( hash( 'sha256', 'not-in-any-email' ), $body );
+			$this->assertDoesNotMatchRegularExpression( '/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/', $body );
+		}
+	}
+
+	public function test_a_reminder_for_an_accepted_quote_links_to_the_order_pay_page() {
+		$pay   = 'https://example.org/checkout/order-pay/12/?pay_for_order=true&lang=en';
+		$id    = $this->quote();
+		$email = $this->reminder();
+
+		$this->assertTrue( $email->trigger( $id, $pay ) );
+
+		$sent = $this->sent();
+		$this->assertCount( 1, $sent );
+		$this->assertSame( array( array( 'ada@example.com', '' ) ), $sent[0]['to'] );
+		foreach ( array( $sent[0]['body'], $email->get_content_html() ) as $body ) {
+			// The CSS inliner may write the ampersand as &amp; rather than esc_url()'s &#038;.
+			$this->assertMatchesRegularExpression( '#href="https://example\.org/checkout/order-pay/12/\?pay_for_order=true&(amp|\#038);lang=en"#', $body );
+			$this->assertStringContainsString( 'Pay for your order', $body );
+			$this->assertStringContainsString( 'waiting for payment', $body );
+			$this->assertStringNotContainsString( 'perfquote=', $body );
+		}
+		$plain = $email->get_content_plain();
+		$this->assertStringContainsString( $pay, $plain );
+		$this->assertStringNotContainsString( 'perfquote=', $plain );
+		$this->assertStringNotContainsString( 'use the link in the quote email', $plain );
+	}
+
+	public function test_a_theme_template_replaces_the_reminder() {
+		$this->use_theme_template( 'perfquote-reminder.php', '<?php echo "THEME REMINDER ", esc_html( $expires );' );
+		$id = $this->quote();
+
+		$this->assertTrue( $this->reminder()->trigger( $id ) );
+
+		$sent = $this->sent();
+		$this->assertCount( 1, $sent );
+		$this->assertStringContainsString( 'THEME REMINDER', $sent[0]['body'] );
+		$this->assertStringNotContainsString( 'use the link in the quote email', $sent[0]['body'] );
+	}
+
+	public function test_a_disabled_reminder_sends_nothing() {
+		update_option( 'woocommerce_perfquote_reminder_settings', array( 'enabled' => 'no' ) );
+		$id = $this->quote();
+
+		$this->assertFalse( $this->reminder()->trigger( $id ) );
+
+		$this->assertCount( 0, $this->sent() );
+	}
+
+	public function test_a_missing_quote_or_bad_address_sends_no_reminder() {
+		$id = $this->quote();
+		( new Repository() )->update( $id, array( 'email' => 'not-an-email' ) );
+		$email = $this->reminder();
+
+		$this->assertFalse( $email->trigger( $id ) );
+		$this->assertFalse( $email->trigger( $id + 1000 ) );
+
+		$this->assertCount( 0, $this->sent() );
+	}
+
+	public function test_a_failed_reminder_is_recorded_until_a_later_reminder_works() {
+		$repository = new Repository();
+		$id         = $this->quote();
+		add_filter( 'pre_wp_mail', '__return_false' );
+
+		$this->assertFalse( $this->reminder()->trigger( $id ) );
+
+		$this->assertStringStartsWith( 'Reminder not sent: ', (string) $repository->get( $id )['last_error'] );
+		$this->assertEmpty( $repository->get( $id )['reminded'] );
+
+		remove_filter( 'pre_wp_mail', '__return_false' );
+		$this->assertTrue( $this->reminder()->trigger( $id ) );
+
+		$this->assertEmpty( $repository->get( $id )['last_error'] );
+	}
+
+	public function test_a_working_reminder_leaves_an_email_not_sent_error() {
+		$repository = new Repository();
+		$id         = $this->quote();
+		$repository->update( $id, array( 'last_error' => 'Email not sent: SMTP connect() failed.' ) );
+
+		$this->assertTrue( $this->reminder()->trigger( $id ) );
+
+		$this->assertSame( 'Email not sent: SMTP connect() failed.', $repository->get( $id )['last_error'] );
 	}
 }

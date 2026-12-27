@@ -7,6 +7,7 @@
 
 namespace Performant\RequestAQuote\Admin;
 
+use Performant\RequestAQuote\Mail\QuoteEmails;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Quote\Status;
 
@@ -180,15 +181,17 @@ class QuotesListTable extends \WP_List_Table {
 	}
 
 	/**
-	 * The status word; "Email not sent" below it when the last email failed (F2, F9).
+	 * The status word; "Email not sent" or "Reminder not sent" below it when the last email failed (F2, F9, F11).
 	 *
 	 * @param array<string,mixed> $item Quote.
 	 */
 	protected function column_status( $item ): string {
 		$html  = esc_html( Status::label( (string) $item['status'] ) );
 		$error = (string) ( $item['last_error'] ?? '' );
-		if ( 0 === strpos( $error, 'Email not sent:' ) ) {
+		if ( 0 === strpos( $error, QuoteEmails::ERROR_PREFIX ) ) {
 			$html .= sprintf( '<br /><span class="perfquote-error" title="%1$s">%2$s</span>', esc_attr( $error ), esc_html__( 'Email not sent', 'performant-request-a-quote' ) );
+		} elseif ( 0 === strpos( $error, QuoteEmails::REMINDER_ERROR_PREFIX ) ) {
+			$html .= sprintf( '<br /><span class="perfquote-error" title="%1$s">%2$s</span>', esc_attr( $error ), esc_html__( 'Reminder not sent', 'performant-request-a-quote' ) );
 		}
 		return $html;
 	}

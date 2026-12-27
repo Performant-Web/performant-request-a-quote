@@ -1,6 +1,6 @@
 <?php
 /**
- * The two quote emails, registered with WooCommerce (SPEC §9 Mail\QuoteEmails).
+ * The quote emails, registered with WooCommerce (SPEC §9 Mail\QuoteEmails).
  *
  * @package Performant\RequestAQuote
  */
@@ -11,13 +11,16 @@ use Performant\RequestAQuote\Quote\Repository;
 use WP_Error;
 
 /**
- * Adds "New quote request" and "Your quote" to WooCommerce → Settings → Emails, sends them on our actions,
- * and records a failed send on the quote (F2). Nothing is printed to the page.
+ * Adds "New quote request", "Your quote" and "Quote expiry reminder" to WooCommerce → Settings → Emails, sends
+ * the first two on our actions, and records a failed send on the quote (F2, F11). Nothing is printed to the page.
  */
 class QuoteEmails {
 
 	/** The prefix the Quotes screen shows as "Email not sent". */
 	const ERROR_PREFIX = 'Email not sent:';
+
+	/** The prefix the Quotes screen shows as "Reminder not sent". Here, not only on ReminderEmail, so the list reads it without loading WC_Email. */
+	const REMINDER_ERROR_PREFIX = 'Reminder not sent:';
 
 	/**
 	 * Hook the email classes and the two actions.
@@ -36,7 +39,7 @@ class QuoteEmails {
 	private static $instances = array();
 
 	/**
-	 * Our two classes next to WooCommerce's, where emails are listed or edited (WooCommerce's settings screen and
+	 * Our classes next to WooCommerce's, where emails are listed or edited (WooCommerce's settings screen and
 	 * the REST API). Not on a front-end page or any other admin screen: WooCommerce builds its mailer there too,
 	 * and each email reads its settings option, which would break the +0 queries budget (SPEC §10). A send builds
 	 * the email it needs.
@@ -51,6 +54,7 @@ class QuoteEmails {
 		}
 		$classes['perfquote_new_request'] = self::instance( 'perfquote_new_request' );
 		$classes['perfquote_quote_ready'] = self::instance( 'perfquote_quote_ready' );
+		$classes['perfquote_reminder']    = self::instance( 'perfquote_reminder' );
 		return $classes;
 	}
 
@@ -80,14 +84,16 @@ class QuoteEmails {
 	}
 
 	/**
-	 * Run one send, and set or clear the quote's "Email not sent" error from its result.
+	 * Run one send, and set or clear the quote's error from its result: "Email not sent" by default, or the
+	 * reminder's own prefix, so a working reminder never clears a failed quote email (F11).
 	 * The quote itself is never deleted or moved.
 	 *
 	 * @param int      $quote_id   Quote id.
 	 * @param string   $last_error The quote's last_error before the send, as already read.
 	 * @param callable $send       Returns whether wp_mail accepted the message.
+	 * @param string   $prefix     What the stored error starts with.
 	 */
-	public static function record( int $quote_id, string $last_error, callable $send ): bool {
+	public static function record( int $quote_id, string $last_error, callable $send, string $prefix = self::ERROR_PREFIX ): bool {
 		$error    = null;
 		$listener = static function ( $wp_error ) use ( &$error ) {
 			$error = $wp_error instanceof WP_Error ? $wp_error->get_error_message() : '';
@@ -102,10 +108,10 @@ class QuoteEmails {
 			if ( '' === $message ) {
 				$message = __( 'The mail function returned false.', 'performant-request-a-quote' );
 			}
-			$repository->update( $quote_id, array( 'last_error' => self::ERROR_PREFIX . ' ' . $message ) );
+			$repository->update( $quote_id, array( 'last_error' => $prefix . ' ' . $message ) );
 			return false;
 		}
-		if ( 0 === strpos( $last_error, self::ERROR_PREFIX ) ) {
+		if ( 0 === strpos( $last_error, $prefix ) ) {
 			$repository->update( $quote_id, array( 'last_error' => null ) );
 		}
 		return true;
@@ -132,7 +138,16 @@ class QuoteEmails {
 	 */
 	private static function instance( string $key ): \WC_Email {
 		if ( ! isset( self::$instances[ $key ] ) ) {
-			self::$instances[ $key ] = 'perfquote_new_request' === $key ? new NewRequestEmail() : new QuoteReadyEmail();
+			switch ( $key ) {
+				case 'perfquote_new_request':
+					self::$instances[ $key ] = new NewRequestEmail();
+					break;
+				case 'perfquote_reminder':
+					self::$instances[ $key ] = new ReminderEmail();
+					break;
+				default:
+					self::$instances[ $key ] = new QuoteReadyEmail();
+			}
 		}
 		return self::$instances[ $key ];
 	}
