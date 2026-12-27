@@ -25,6 +25,7 @@ class SettingsTest extends WP_UnitTestCase {
 	public function tear_down() {
 		remove_all_filters( 'perfquote_default_expiry_days' );
 		remove_all_filters( 'perfquote_retention_months' );
+		remove_all_filters( 'perfquote_reminder_days' );
 		delete_option( Settings::KEY );
 		Settings::flush();
 		parent::tear_down();
@@ -45,6 +46,7 @@ class SettingsTest extends WP_UnitTestCase {
 				'quote_page'       => 0,
 				'expiry_days'      => 14,
 				'retention_months' => 24,
+				'reminder_days'    => 3,
 				'shop_email'       => '',
 				'keep_data'        => false,
 			),
@@ -97,6 +99,38 @@ class SettingsTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_reminder_days_default_to_three_and_accept_zero_to_thirty() {
+		$this->assertSame( 3, Settings::reminder_days() );
+
+		foreach ( array( 0, 7, 30 ) as $days ) {
+			Settings::save( array( 'reminder_days' => $days ) );
+			$this->assertSame( $days, Settings::get( 'reminder_days' ) );
+		}
+		$this->assertSame( 30, get_option( Settings::KEY )['reminder_days'] );
+	}
+
+	public function test_reminder_days_refuses_non_numbers_negatives_over_thirty_and_decimals() {
+		Settings::save( array( 'reminder_days' => 5 ) );
+		$before = get_option( Settings::KEY );
+
+		foreach ( array( 'abc', -1, 31, 2.5 ) as $value ) {
+			$result = Settings::save( array( 'reminder_days' => $value ) );
+
+			$this->assertInstanceOf( WP_Error::class, $result, (string) $value );
+			$this->assertSame( 'reminder_days', $result->get_error_data()['field'] );
+			$this->assertSame( $before, get_option( Settings::KEY ), (string) $value );
+		}
+	}
+
+	public function test_reminder_days_filter_is_clamped_to_zero_to_thirty() {
+		add_filter( 'perfquote_reminder_days', fn() => 99 );
+		$this->assertSame( 30, Settings::reminder_days() );
+
+		remove_all_filters( 'perfquote_reminder_days' );
+		add_filter( 'perfquote_reminder_days', fn() => -5 );
+		$this->assertSame( 0, Settings::reminder_days() );
+	}
+
 	public function test_corrupted_option_falls_back_to_defaults() {
 		update_option( Settings::KEY, 'junk', false );
 		Settings::flush();
@@ -131,7 +165,12 @@ class SettingsTest extends WP_UnitTestCase {
 	}
 
 	public function test_option_is_stored_with_autoload_on() {
-		Settings::save( array( 'expiry_days' => 20 ) );
+		Settings::save(
+			array(
+				'expiry_days'   => 20,
+				'reminder_days' => 0,
+			)
+		);
 
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.DirectDatabaseQuery -- reads the autoload column itself.

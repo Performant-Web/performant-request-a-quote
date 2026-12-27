@@ -40,7 +40,7 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$text = Diagnostics::text();
 		$this->assertStringContainsString( 'Plugin version: ' . PERFQUOTE_VERSION, $text );
 		$this->assertStringContainsString( 'perfquote_db_version: ' . Lifecycle::DB_VERSION, $text );
-		foreach ( array( 'button', 'quote_page', 'expiry_days', 'retention_months', 'keep_data', 'shop_email' ) as $key ) {
+		foreach ( array( 'button', 'quote_page', 'expiry_days', 'retention_months', 'reminder_days', 'keep_data', 'shop_email' ) as $key ) {
 			$this->assertStringContainsString( $key . ': ', $text );
 		}
 		$this->assertStringContainsString( 'Problems: none', $text );

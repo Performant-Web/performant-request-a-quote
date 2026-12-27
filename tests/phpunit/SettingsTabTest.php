@@ -88,6 +88,8 @@ class SettingsTabTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Create the quote page', $html );
 		$this->assertStringContainsString( 'name="expiry_days" value="14"', $html );
 		$this->assertStringContainsString( 'name="retention_months" value="24"', $html );
+		$this->assertStringContainsString( 'name="reminder_days" value="3" min="0" max="30"', $html );
+		$this->assertStringContainsString( 'Reminder days before expiry', $html );
 		$this->assertStringContainsString( 'name="shop_email" value="" placeholder="' . get_option( 'admin_email' ) . '"', $html );
 		$this->assertMatchesRegularExpression( '/name="keep_data" value="1" \/>/', $html );
 		$this->assertStringContainsString( 'name="_wpnonce"', $html );
@@ -138,6 +140,19 @@ class SettingsTabTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Quotes are valid for', $html );
 		$this->assertStringContainsString( 'name="expiry_days" value="0"', $html, 'The posted values show again.' );
 		$this->assertStringContainsString( 'name="retention_months" value="7"', $html );
+	}
+
+	public function test_reminder_days_31_names_the_field_and_stores_nothing_and_zero_saves() {
+		$result = $this->save( $this->form( array( 'reminder_days' => '31' ) ) );
+
+		$this->assertFalse( $result['ok'] );
+		$this->assertStringContainsString( 'Reminder days before expiry', $result['message'] );
+		$this->assertFalse( get_option( Settings::KEY ) );
+
+		$result = $this->save( $this->form( array( 'reminder_days' => '0' ) ) );
+
+		$this->assertTrue( $result['ok'] );
+		$this->assertSame( 0, Settings::reminder_days() );
 	}
 
 	public function test_switching_to_all_with_no_page_creates_one() {
