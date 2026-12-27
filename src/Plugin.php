@@ -68,6 +68,7 @@ final class Plugin {
 		}
 		Mail\QuoteEmails::register();
 		Order\ExpiryGuard::register();
+		Mail\ExpiryReminders::register();
 		if ( ! is_admin() ) {
 			Frontend\ButtonAndList::register();
 		}
