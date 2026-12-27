@@ -7,6 +7,7 @@
 
 namespace Performant\RequestAQuote\Admin;
 
+use Performant\RequestAQuote\Accept\QuoteDocument;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Quote\Status;
 use Performant\RequestAQuote\Settings;
@@ -43,7 +44,20 @@ class QuoteEditor {
 		if ( $editable ) {
 			self::render_buttons( (string) $quote['status'] );
 		}
+		self::render_print_link( $id );
 		echo '</form>';
+	}
+
+	/**
+	 * Print, for any status, once every line has a quoted price; it opens the document in a new tab.
+	 *
+	 * @param int $id Quote id.
+	 */
+	private static function render_print_link( int $id ): void {
+		if ( ! QuoteDocument::all_priced( $id ) ) {
+			return;
+		}
+		echo '<p><a class="button" target="_blank" rel="noopener" href="' . esc_url( QuoteDocument::print_url( $id ) ) . '">' . esc_html__( 'Print', 'performant-request-a-quote' ) . '</a></p>';
 	}
 
 	/**

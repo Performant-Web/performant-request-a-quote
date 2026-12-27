@@ -64,6 +64,7 @@ final class Plugin {
 		if ( is_admin() ) {
 			Catalog\QuoteOnlyFields::register();
 			Admin\QuotesScreen::register();
+			Accept\QuoteDocument::register();
 		}
 		Mail\QuoteEmails::register();
 		Order\ExpiryGuard::register();

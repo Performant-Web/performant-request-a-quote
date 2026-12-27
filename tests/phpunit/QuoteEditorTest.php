@@ -296,4 +296,25 @@ class QuoteEditorTest extends WP_UnitTestCase {
 		$this->assertSame( 'accepted', $this->repository->get( $id )['status'] );
 		$this->assertNull( $this->repository->lines( $id )[0]['unit_price'] );
 	}
+
+	public function test_print_link_is_absent_until_every_line_is_priced_and_then_shows_for_any_status() {
+		list( $id, $line_ids ) = $this->quote();
+		$this->assertStringNotContainsString( 'action=perfquote_print', $this->render( $id ) );
+
+		$prices = array();
+		foreach ( $line_ids as $line_id ) {
+			$prices[ $line_id ] = array( 'unit_price' => '5.00' );
+		}
+		$this->repository->update_lines( $id, $prices );
+		$html = $this->render( $id );
+		$this->assertStringContainsString( 'target="_blank"', $html );
+		$this->assertStringContainsString( 'action=perfquote_print', $html );
+		$this->assertStringContainsString( 'quote=' . $id, $html );
+		$this->assertStringContainsString( wp_create_nonce( 'perfquote_print_' . $id ), $html );
+
+		$this->repository->update( $id, array( 'status' => 'sent' ) );
+		$html = $this->render( $id );
+		$this->assertStringContainsString( 'action=perfquote_print', $html );
+		$this->assertStringContainsString( 'target="_blank"', $html );
+	}
 }
