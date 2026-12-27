@@ -129,6 +129,14 @@ class QuotesScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'title="Email not sent: Could not instantiate mail function."', $html );
 	}
 
+	public function test_reminder_not_sent_shows_in_the_row() {
+		$this->add( 'Remind Fail', 'remind@example.com', '2026-01-01 10:00:00', array( 'last_error' => 'Reminder not sent: Could not instantiate mail function.' ) );
+		$html = $this->render();
+		$this->assertStringContainsString( '>Reminder not sent</span>', $html );
+		$this->assertStringContainsString( 'title="Reminder not sent: Could not instantiate mail function."', $html );
+		$this->assertStringNotContainsString( '>Email not sent</span>', $html );
+	}
+
 	public function test_empty_store_says_where_the_button_shows() {
 		$html = $this->render();
 		$this->assertStringContainsString( 'No quote requests yet.', $html );
