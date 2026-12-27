@@ -22,7 +22,7 @@ final class Settings {
 	const KEY = 'perfquote_settings';
 
 	/**
-	 * Autoload on: six small values, read on every product and shop page to decide on the button. Autoloaded, they
+	 * Autoload on: small values, read on every product and shop page to decide on the button. Autoloaded, they
 	 * come with the one query WordPress already makes, so those pages stay at +0 queries (SPEC §9, §10).
 	 */
 	const AUTOLOAD = true;
@@ -35,6 +35,7 @@ final class Settings {
 		'quote_page'       => 0,
 		'expiry_days'      => 14,
 		'retention_months' => 24,
+		'reminder_days'    => 3,
 		'shop_email'       => '',
 		'keep_data'        => false,
 	);
@@ -132,6 +133,15 @@ final class Settings {
 	}
 
 	/**
+	 * Days before expiry that a reminder goes out: the setting, through perfquote_reminder_days, at least 0 and at
+	 * most 30. 0 means no reminders; the filter is clamped the same way as the setting.
+	 */
+	public static function reminder_days(): int {
+		$days = apply_filters( 'perfquote_reminder_days', self::get( 'reminder_days' ) );
+		return self::clamp( $days, 0, 30 );
+	}
+
+	/**
 	 * The address quotes are sent from and the store's copies go to: the override, or the site's admin email.
 	 */
 	public static function shop_email(): string {
@@ -179,6 +189,8 @@ final class Settings {
 				return self::int_between( $value, 1, 365 );
 			case 'retention_months':
 				return self::int_between( $value, 1, 120 );
+			case 'reminder_days':
+				return self::int_between( $value, 0, 30 );
 			case 'shop_email':
 				return self::email( $value );
 			case 'keep_data':

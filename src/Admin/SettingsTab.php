@@ -37,6 +37,7 @@ class SettingsTab {
 			'quote_page'       => __( 'Quote page', 'performant-request-a-quote' ),
 			'expiry_days'      => __( 'Quotes are valid for', 'performant-request-a-quote' ),
 			'retention_months' => __( 'Delete quote requests after', 'performant-request-a-quote' ),
+			'reminder_days'    => __( 'Reminder days before expiry', 'performant-request-a-quote' ),
 			'shop_email'       => __( 'Send new requests to', 'performant-request-a-quote' ),
 			'keep_data'        => __( 'Keep data when the plugin is deleted', 'performant-request-a-quote' ),
 		);
@@ -120,6 +121,7 @@ class SettingsTab {
 		self::render_page_field( (int) $values['quote_page'] );
 		self::render_number_field( 'expiry_days', $values['expiry_days'], 365, __( 'days', 'performant-request-a-quote' ) );
 		self::render_number_field( 'retention_months', $values['retention_months'], 120, __( 'months of no change', 'performant-request-a-quote' ) );
+		self::render_number_field( 'reminder_days', $values['reminder_days'], 30, __( 'days (0 turns reminders off)', 'performant-request-a-quote' ), 0 );
 		self::render_email_field( (string) $values['shop_email'] );
 		self::render_keep_field( ! empty( $values['keep_data'] ) );
 		echo '</tbody></table>';
@@ -213,21 +215,23 @@ class SettingsTab {
 	}
 
 	/**
-	 * A number from 1 to $max with its unit.
+	 * A whole number from $min to $max with its unit.
 	 *
 	 * @param string $key   Setting key.
 	 * @param mixed  $value Current value.
 	 * @param int    $max   Highest allowed value.
 	 * @param string $unit  The unit after the box.
+	 * @param int    $min   Lowest allowed value; 0 where zero means off, so the browser does not block it.
 	 */
-	private static function render_number_field( string $key, $value, int $max, string $unit ): void {
+	private static function render_number_field( string $key, $value, int $max, string $unit, int $min = 1 ): void {
 		$id = 'perfquote-' . str_replace( '_', '-', $key );
 		self::row_start( $id, self::labels()[ $key ] );
 		printf(
-			'<input type="number" id="%1$s" name="%2$s" value="%3$s" min="1" max="%4$d" step="1" class="small-text" /> %5$s</td></tr>',
+			'<input type="number" id="%1$s" name="%2$s" value="%3$s" min="%4$d" max="%5$d" step="1" class="small-text" /> %6$s</td></tr>',
 			esc_attr( $id ),
 			esc_attr( $key ),
 			esc_attr( (string) $value ),
+			(int) $min,
 			(int) $max,
 			esc_html( $unit )
 		);

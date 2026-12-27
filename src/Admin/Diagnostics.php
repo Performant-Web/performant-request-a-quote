@@ -63,6 +63,7 @@ class Diagnostics {
 			'quote_page'           => $page > 0 ? $page . ( 'publish' === get_post_status( $page ) ? ' (published)' : ' (not published)' ) : 'none',
 			'expiry_days'          => (string) $settings['expiry_days'],
 			'retention_months'     => (string) $settings['retention_months'],
+			'reminder_days'        => (string) $settings['reminder_days'],
 			'keep_data'            => $settings['keep_data'] ? 'yes' : 'no',
 			'shop_email'           => '' === (string) $settings['shop_email'] ? 'default' : 'set',
 			'Next daily run'       => $next ? gmdate( 'Y-m-d H:i', $next ) . ' UTC' : 'not scheduled',
