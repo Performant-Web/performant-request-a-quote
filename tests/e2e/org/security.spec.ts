@@ -15,13 +15,15 @@ const AJAX: string[] = [];
 // The two form posts are public by design (SPEC §9: the request form, the emailed accept link; each checks its own
 // nonce or token). The rest need manage_woocommerce and a nonce.
 const ADMIN_POST_PUBLIC = [ 'perfquote_accept', 'perfquote_request' ];
-const ADMIN_POST_ADMIN = [ 'perfquote_close', 'perfquote_decline', 'perfquote_save', 'perfquote_send', 'perfquote_settings' ];
+const ADMIN_POST_ADMIN = [ 'perfquote_close', 'perfquote_decline', 'perfquote_print', 'perfquote_save', 'perfquote_send', 'perfquote_settings' ];
 const ADMIN_POST: string[] = [
 	...ADMIN_POST_PUBLIC.map( ( action ) => `admin_post_nopriv_${ action }` ),
 	...[ ...ADMIN_POST_PUBLIC, ...ADMIN_POST_ADMIN ].sort().map( ( action ) => `admin_post_${ action }` ),
 ].sort();
-// The nonce action of each admin-only post: the settings form's own, or the quote's (QuoteActions::nonce_action).
-const nonceAction = ( action: string ) => ( 'perfquote_settings' === action ? action : 'perfquote_quote_1' );
+// The nonce action of each admin-only post: the settings form's own, the print link's (QuoteDocument::nonce_action),
+// or the quote's (QuoteActions::nonce_action).
+const nonceAction = ( action: string ) =>
+	'perfquote_settings' === action ? action : 'perfquote_print' === action ? 'perfquote_print_1' : 'perfquote_quote_1';
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string; counts: { quotes: number; options: number } };
 
