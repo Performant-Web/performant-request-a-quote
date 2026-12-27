@@ -8,6 +8,7 @@
 namespace Performant\RequestAQuote\Admin;
 
 use Performant\RequestAQuote\Accept\AcceptPage;
+use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Quote\Status;
 use Performant\RequestAQuote\Quote\TokenService;
@@ -165,16 +166,21 @@ class QuoteActions {
 
 	/**
 	 * The columns written with the move to Sent. The old token hash is cleared in the same write, so the earlier link
-	 * stops working even if the new one cannot be stored, and a Send again always changes the row.
+	 * stops working even if the new one cannot be stored, and a Send again always changes the row. A re-sent quote may
+	 * be reminded once again (F11); an un-migrated table has no reminded column, so it is left out there.
 	 *
 	 * @param array<string,mixed> $fields Shipping, note, expiry, currency and tax flag.
 	 * @return array<string,mixed>
 	 */
 	private static function sent_fields( array $fields ): array {
-		return array(
+		$sent = array(
 			'sent_gmt'   => current_time( 'mysql', true ),
 			'token_hash' => null,
-		) + $fields;
+		);
+		if ( Lifecycle::reminders_ready() ) {
+			$sent['reminded'] = null;
+		}
+		return $sent + $fields;
 	}
 
 	/**

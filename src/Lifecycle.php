@@ -12,8 +12,9 @@ namespace Performant\RequestAQuote;
  */
 final class Lifecycle {
 
-	const DB_VERSION = 1;
-	const EVENT      = 'perfquote_daily';
+	const DB_VERSION   = 2;
+	const BASE_VERSION = 1; // The v0.1 tables: everything but reminders runs on them (SPEC §14).
+	const EVENT        = 'perfquote_daily';
 
 	/**
 	 * Hook the requests that need no activation: admin requests and multisite site changes.
@@ -41,10 +42,25 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Whether the schema is current. Reads an autoloaded option: no query.
+	 * Whether the tables exist (v0.1 or later). Reads an autoloaded option: no query. A site that has not migrated
+	 * yet, or whose migration failed, keeps working with reminders off (SPEC §14).
 	 */
 	public static function ready(): bool {
-		return (int) get_option( 'perfquote_db_version', 0 ) >= self::DB_VERSION;
+		return self::version() >= self::BASE_VERSION;
+	}
+
+	/**
+	 * Whether the quotes table has the v0.2 reminded column. No query.
+	 */
+	public static function reminders_ready(): bool {
+		return self::version() >= 2;
+	}
+
+	/**
+	 * The stored schema version.
+	 */
+	private static function version(): int {
+		return (int) get_option( 'perfquote_db_version', 0 );
 	}
 
 	/**
@@ -90,6 +106,9 @@ final class Lifecycle {
 				break;
 			}
 		}
+		if ( ! $error && ! self::has_column( self::quotes_table(), 'reminded' ) ) {
+			$error = sprintf( 'The column reminded was not added to %s.', self::quotes_table() );
+		}
 		$wpdb->suppress_errors( $suppressed );
 
 		if ( $error ) {
@@ -102,10 +121,10 @@ final class Lifecycle {
 	}
 
 	/**
-	 * On an admin request, install when the schema is old and no earlier attempt failed.
+	 * On an admin request, install or migrate when the schema is old and no earlier attempt failed.
 	 */
 	public static function maybe_install(): void {
-		if ( self::ready() || ! empty( self::state()['db_error'] ) ) {
+		if ( self::version() >= self::DB_VERSION || ! empty( self::state()['db_error'] ) ) {
 			return;
 		}
 		self::activate_site();
@@ -264,6 +283,17 @@ final class Lifecycle {
 	}
 
 	/**
+	 * Whether a table has a column.
+	 *
+	 * @param string $table  Full table name.
+	 * @param string $column Column name.
+	 */
+	private static function has_column( string $table, string $column ): bool {
+		global $wpdb;
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} LIKE %s", $column ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table name.
+	}
+
+	/**
 	 * The CREATE TABLE statements (SPEC §9).
 	 */
 	private static function schema(): string {
@@ -289,6 +319,7 @@ final class Lifecycle {
   shipping_amount DECIMAL(19,4) NULL,
   store_note TEXT NULL,
   last_error TEXT NULL,
+  reminded DATETIME NULL,
   PRIMARY KEY  (id),
   KEY status (status),
   KEY email (email),

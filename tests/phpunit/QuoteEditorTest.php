@@ -13,6 +13,7 @@ use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Quote\Repository;
 use Performant\RequestAQuote\Quote\TokenService;
 use Performant\RequestAQuote\Settings;
+use Performant\RequestAQuote\Tests\Fixtures\SchemaFixture;
 use WC_Product_Simple;
 use WP_UnitTestCase;
 
@@ -230,6 +231,37 @@ class QuoteEditorTest extends WP_UnitTestCase {
 		parse_str( (string) wp_parse_url( $this->sent[1], PHP_URL_QUERY ), $new );
 		$this->assertNull( $tokens->find( $old['perfquote'] ) );
 		$this->assertSame( $id, $tokens->find( $new['perfquote'] )['id'] );
+	}
+
+	private function reminded( int $id ) {
+		global $wpdb;
+		return $wpdb->get_var( $wpdb->prepare( 'SELECT reminded FROM ' . Lifecycle::quotes_table() . ' WHERE id = %d', $id ) );
+	}
+
+	public function test_send_again_clears_reminded_and_save_keeps_it() {
+		list( $id, $line_ids ) = $this->quote();
+		$form                  = $this->form( $line_ids, array( '10', '2' ), $this->in_days( 3 ) );
+		QuoteActions::process( 'perfquote_send', $id, $form );
+		$this->repository->update( $id, array( 'reminded' => '2026-01-02 03:04:05' ) );
+
+		QuoteActions::process( 'perfquote_save', $id, $form );
+		$this->assertSame( '2026-01-02 03:04:05', $this->reminded( $id ), 'Save leaves it alone' );
+
+		$result = QuoteActions::process( 'perfquote_send', $id, $form );
+		$this->assertTrue( $result['ok'], $result['message'] );
+		$this->assertNull( $this->reminded( $id ), 'a re-sent quote may be reminded once again' );
+	}
+
+	public function test_send_works_on_a_table_not_yet_migrated() {
+		SchemaFixture::to_v01();
+		list( $id, $line_ids ) = $this->quote();
+		$result                = QuoteActions::process( 'perfquote_send', $id, $this->form( $line_ids, array( '10', '2' ), $this->in_days( 3 ) ) );
+		$status                = $this->repository->get( $id )['status'];
+		SchemaFixture::to_current();
+
+		$this->assertTrue( $result['ok'], $result['message'] );
+		$this->assertSame( 'sent', $status );
+		$this->assertCount( 1, $this->sent );
 	}
 
 	public function test_save_stores_without_sending_and_remove_drops_a_line() {
