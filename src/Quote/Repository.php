@@ -311,6 +311,20 @@ class Repository {
 	}
 
 	/**
+	 * Sent and Accepted quotes not yet reminded whose expiry falls in (now, until], soonest first (Mail\ExpiryReminders).
+	 *
+	 * @param string $now_gmt   GMT datetime, 'Y-m-d H:i:s'.
+	 * @param string $until_gmt GMT datetime, 'Y-m-d H:i:s'.
+	 * @param int    $limit     Most rows to return.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function due_for_reminder( string $now_gmt, string $until_gmt, int $limit ): array {
+		$sql = 'SELECT * FROM ' . Lifecycle::quotes_table()
+			. " WHERE status IN ('sent','accepted') AND reminded IS NULL AND expires_gmt > %s AND expires_gmt <= %s ORDER BY expires_gmt ASC, id ASC LIMIT %d";
+		return $this->rows( $sql, array( $now_gmt, $until_gmt, max( 0, $limit ) ) );
+	}
+
+	/**
 	 * Ids of quotes of any status last changed before a time, oldest change first, then by id (Privacy\Handlers'
 	 * retention purge). No index on updated_gmt: the row cap keeps the scan small.
 	 *

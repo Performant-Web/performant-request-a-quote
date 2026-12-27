@@ -326,6 +326,39 @@ class RepositoryTest extends WP_UnitTestCase {
 		$this->assertCount( 1, $this->repository->due_to_expire( $now, 1 ) );
 	}
 
+	public function test_due_for_reminder_filters_and_orders_and_uses_the_expiry_index() {
+		global $wpdb;
+		$make  = function ( string $status, int $offset, ?string $reminded = null ): int {
+			$id = $this->repository->create( $this->quote(), array() );
+			$this->repository->update(
+				$id,
+				array(
+					'status'      => $status,
+					'expires_gmt' => gmdate( 'Y-m-d H:i:s', time() + $offset ),
+					'reminded'    => $reminded,
+				)
+			);
+			return $id;
+		};
+		$now   = gmdate( 'Y-m-d H:i:s' );
+		$until = gmdate( 'Y-m-d H:i:s', time() + 1000 );
+		$b     = $make( 'accepted', 500 );
+		$a     = $make( 'sent', 100 );
+		$c     = $make( 'sent', 500 );
+		$make( 'sent', 100, $now );
+		$make( 'paid', 100 );
+		$make( 'sent', -100 );
+		$make( 'sent', 5000 );
+
+		$ids = array_map( 'intval', array_column( $this->repository->due_for_reminder( $now, $until, 10 ), 'id' ) );
+		$this->assertSame( array( $a, $b, $c ), $ids );
+
+		$table   = Lifecycle::quotes_table();
+		$explain = $wpdb->get_results( $wpdb->prepare( "EXPLAIN SELECT * FROM {$table} WHERE status IN ('sent','accepted') AND reminded IS NULL AND expires_gmt > %s AND expires_gmt <= %s ORDER BY expires_gmt ASC, id ASC LIMIT 5", $now, $until ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		// A table this small may be scanned; the index must at least be a candidate (the planner picks it on real data).
+		$this->assertStringContainsString( 'expires_gmt', (string) ( $explain[0]['possible_keys'] ?? '' ) );
+	}
+
 	public function test_a_missing_table_returns_nothing_and_prints_nothing() {
 		global $wpdb;
 		$shown   = $wpdb->show_errors( true );
