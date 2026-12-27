@@ -39,6 +39,7 @@ class Repository {
 		'shipping_amount'    => '%s',
 		'store_note'         => '%s',
 		'last_error'         => '%s',
+		'reminded'           => '%s',
 	);
 
 	/** Columns of a line create() stores, with their formats. */

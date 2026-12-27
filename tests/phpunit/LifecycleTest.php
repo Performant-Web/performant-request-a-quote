@@ -57,7 +57,7 @@ class LifecycleTest extends WP_UnitTestCase {
 	public function test_install_creates_both_tables_and_is_idempotent() {
 		$this->assertSame( '', Lifecycle::install() );
 		$this->assertSame(
-			array( 'id', 'status', 'name', 'email', 'note', 'created_gmt', 'updated_gmt', 'sent_gmt', 'expires_gmt', 'token_hash', 'order_id', 'currency', 'prices_include_tax', 'shipping_amount', 'store_note', 'last_error' ),
+			array( 'id', 'status', 'name', 'email', 'note', 'created_gmt', 'updated_gmt', 'sent_gmt', 'expires_gmt', 'token_hash', 'order_id', 'currency', 'prices_include_tax', 'shipping_amount', 'store_note', 'last_error', 'reminded' ),
 			$this->columns( Lifecycle::quotes_table() )
 		);
 		$this->assertSame(
@@ -82,12 +82,12 @@ class LifecycleTest extends WP_UnitTestCase {
 			),
 			$this->keys( Lifecycle::lines_table() )
 		);
-		$this->assertSame( 1, (int) get_option( 'perfquote_db_version' ) );
+		$this->assertSame( 2, (int) get_option( 'perfquote_db_version' ) );
 		$autoload = $GLOBALS['wpdb']->get_var( "SELECT autoload FROM {$GLOBALS['wpdb']->options} WHERE option_name = 'perfquote_db_version'" ); // phpcs:ignore WordPress.DB
 		$this->assertContains( $autoload, array( 'yes', 'on', 'auto-on', 'auto' ) );
 
 		$this->assertSame( '', Lifecycle::install() );
-		$this->assertSame( 16, count( $this->columns( Lifecycle::quotes_table() ) ) );
+		$this->assertSame( 17, count( $this->columns( Lifecycle::quotes_table() ) ) );
 	}
 
 	public function test_activation_creates_the_settings_option_autoloaded_and_keeps_saved_values() {
@@ -207,6 +207,6 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'keep_data' => true ), get_option( 'perfquote_settings' ) );
 		$this->assertSame( '1', get_post_meta( $product, '_perfquote_only', true ) );
 		$this->assertSame( 3, get_transient( 'perfquote_rl_x' ) );
-		$this->assertSame( 16, count( $this->columns( Lifecycle::quotes_table() ) ) );
+		$this->assertSame( 17, count( $this->columns( Lifecycle::quotes_table() ) ) );
 	}
 }
