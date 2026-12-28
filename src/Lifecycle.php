@@ -266,8 +266,8 @@ final class Lifecycle {
 	private static function drop_tables(): void {
 		global $wpdb;
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Our own tables.
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::quotes_table() );
-		$wpdb->query( 'DROP TABLE IF EXISTS ' . self::lines_table() );
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( self::quotes_table() ) );
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . esc_sql( self::lines_table() ) );
 		// phpcs:enable
 	}
 
@@ -279,7 +279,7 @@ final class Lifecycle {
 	private static function table_exists( string $table ): bool {
 		global $wpdb;
 		// A zero-row select, not SHOW TABLES: the latter does not list the temporary tables of the test suite.
-		return false !== $wpdb->query( "SELECT 1 FROM {$table} LIMIT 0" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table name.
+		return false !== $wpdb->query( 'SELECT 1 FROM ' . esc_sql( $table ) . ' LIMIT 0' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table name.
 	}
 
 	/**
@@ -290,7 +290,7 @@ final class Lifecycle {
 	 */
 	private static function has_column( string $table, string $column ): bool {
 		global $wpdb;
-		return (bool) $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} LIKE %s", $column ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table name.
+		return (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM ' . esc_sql( $table ) . ' LIKE %s', $column ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table name.
 	}
 
 	/**

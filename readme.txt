@@ -42,6 +42,7 @@ The plugin sends nothing to outside services. Quote emails go only to the shoppe
 * Filter `perfquote_quote_document_data` hands the quote's data to a PDF plugin, which may return a file to attach to the "Your quote" email.
 * Settings: Reminder days before expiry (0 to 30, default 3).
 * Expiry reminder: one WooCommerce email per quote version to the shopper, sent once a day, 200 per run; only for a sent quote, or an accepted one whose order is still unpaid.
+* Release checks: the docs folder (maintainer runbook) is left out of the plugin zip; table names in the install and uninstall SQL are escaped.
 
 = 0.1.0 =
 * In development.
