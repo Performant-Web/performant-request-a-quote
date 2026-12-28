@@ -130,6 +130,68 @@ class QuoteOnlyFieldsTest extends WP_UnitTestCase {
 		wp_set_current_user( $user->ID );
 	}
 
+	/**
+	 * WooCommerce, not our hook, must refuse a bad product save: our save_product_field() trusts that check.
+	 * Drives WooCommerce's own save (save_post → WC_Admin_Meta_Boxes → WC_Meta_Box_Product_Data::save).
+	 */
+	public function test_product_save_is_refused_without_nonce_or_capability() {
+		$boxes = new \WC_Admin_Meta_Boxes(); // Registers the save_post handler that post.php relies on.
+		try {
+			$product = $this->product( false );
+			$id      = $product->get_id();
+
+			// (a) No nonce, then a wrong nonce, from a shop manager: WooCommerce refuses, so the flag stays off.
+			wp_set_current_user( $this->shop_manager() );
+			$this->post_product_form( $id, '' );
+			$this->assertSame( '', wc_get_product( $id )->get_meta( '_perfquote_only' ) );
+			$this->post_product_form( $id, 'bad' );
+			$this->assertSame( '', wc_get_product( $id )->get_meta( '_perfquote_only' ) );
+
+			// (b) A valid nonce from a subscriber: refused by the edit_post check.
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+			$this->post_product_form( $id, wp_create_nonce( 'woocommerce_save_data' ) );
+			$this->assertSame( '', wc_get_product( $id )->get_meta( '_perfquote_only' ) );
+
+			// (c) A valid nonce from a shop manager: accepted, so the flag is set.
+			wp_set_current_user( $this->shop_manager() );
+			$this->post_product_form( $id, wp_create_nonce( 'woocommerce_save_data' ) );
+			$this->assertSame( 'yes', wc_get_product( $id )->get_meta( '_perfquote_only' ) );
+		} finally {
+			remove_action( 'save_post', array( $boxes, 'save_meta_boxes' ), 1 );
+			wp_set_current_user( 0 );
+		}
+	}
+
+	/**
+	 * Submit the product form as WordPress does: post_ID, the nonce and the checkbox, then save_post.
+	 *
+	 * @param int    $id    The product id.
+	 * @param string $nonce The woocommerce_meta_nonce value to send.
+	 */
+	private function post_product_form( int $id, string $nonce ): void {
+		$_POST = array(
+			'post_ID'                => $id,
+			'product-type'           => 'simple',
+			'_perfquote_only'        => 'yes',
+			'woocommerce_meta_nonce' => $nonce,
+		);
+		// WooCommerce sets a static guard once per request; a fresh request would not have it set.
+		$guard = new \ReflectionProperty( \WC_Admin_Meta_Boxes::class, 'saved_meta_boxes' );
+		$guard->setValue( null, false );
+		do_action( 'save_post', $id, get_post( $id ), true );
+	}
+
+	/**
+	 * A shop manager's product capabilities. The WooCommerce roles aren't installed in tests, so add them here.
+	 */
+	private function shop_manager(): int {
+		$user = new \WP_User( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		foreach ( array( 'manage_woocommerce', 'edit_products', 'edit_others_products', 'edit_published_products', 'edit_private_products' ) as $cap ) {
+			$user->add_cap( $cap );
+		}
+		return $user->ID;
+	}
+
 	public function test_fields_hook_only_the_product_and_term_screens() {
 		$this->assertNotFalse( has_action( 'woocommerce_product_options_general_product_data', array( QuoteOnlyFields::class, 'render_product_field' ) ) );
 		$this->assertNotFalse( has_action( 'product_cat_add_form_fields', array( QuoteOnlyFields::class, 'render_term_add_field' ) ) );
