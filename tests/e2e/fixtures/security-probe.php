@@ -10,7 +10,7 @@
  *   callback in our plugin's folder;
  * - `admin_post`: the same for `admin_post_*` and `admin_post_nopriv_*`;
  * - `rest`: the REST routes under `/performant-quote/` or with a callback in our plugin's folder;
- * - `counts`: row counts of the quotes table and the options table;
+ * - `counts`: row counts of our quotes table and our options (by prefix), not the whole options table;
  * - `nonce`: with `?nonce_for=<action>`, the current user's nonce for that action, so the spec can
  *   send a valid nonce from a user who lacks the capability.
  *
@@ -102,19 +102,29 @@ function perfquote_e2e_our_routes(): array {
 }
 
 /**
- * Row counts of our quotes table and the options table, so the spec can show a public route wrote nothing.
+ * Row counts of our rows only: our quotes table, and the options whose name has our prefix (SPEC §1), or
+ * our transients. WordPress core also writes options (expired transients, cron locks) on its own, so the
+ * whole options table would move on a request that wrote nothing of ours.
  *
- * @return array{quotes:int,options:int}
+ * @return array{quotes:int,our_options:int}
  */
 function perfquote_e2e_counts(): array {
 	global $wpdb;
+	$like = static fn ( string $prefix ): string => $wpdb->esc_like( $prefix ) . '%';
 	// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- test-only, read only.
-	$quotes = $wpdb->get_var( 'SELECT COUNT(*) FROM ' . $wpdb->prefix . 'perfquote_quotes' );
-	$opts   = $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" );
+	$quotes  = $wpdb->get_var( 'SELECT COUNT(*) FROM ' . $wpdb->prefix . 'perfquote_quotes' );
+	$options = $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
+			$like( 'perfquote_' ),
+			$like( '_transient_perfquote_' ),
+			$like( '_transient_timeout_perfquote_' )
+		)
+	);
 	// phpcs:enable
 	return array(
-		'quotes'  => (int) $quotes,
-		'options' => (int) $opts,
+		'quotes'      => (int) $quotes,
+		'our_options' => (int) $options,
 	);
 }
 

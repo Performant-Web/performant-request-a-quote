@@ -25,7 +25,7 @@ const ADMIN_POST: string[] = [
 const nonceAction = ( action: string ) =>
 	'perfquote_settings' === action ? action : 'perfquote_print' === action ? 'perfquote_print_1' : 'perfquote_quote_1';
 
-type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string; counts: { quotes: number; options: number } };
+type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string; counts: { quotes: number; our_options: number } };
 
 test.describe( 'Org pain suite: our entry points', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
