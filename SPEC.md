@@ -7,7 +7,7 @@
 | Slug | `performant-request-a-quote` (free on WordPress.org: not confirmed, the plugin URL redirected when checked 2026-12-25; recheck before submission) |
 | Status | approved 2026-12-25 |
 | Category | store-operations |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-request-a-quote.md` (figures of 2026-12-25) |
 | Prefix | `perfquote_` (options, hooks, tables, order meta); namespace `Performant\RequestAQuote`; REST `performant-quote/v1` (two public routes, §9) |
@@ -178,7 +178,7 @@ Everything below is free and complete: the free tier does the whole job from req
    - [ ] Given order creation throws (a fixture forces it), then the shopper sees "We could not create your order, please try again or contact the store", the quote stays Sent, no half-built order is left (it is deleted) and the store sees the reason on the quote.
    - [ ] Given WooCommerce is inactive or too old, then the plugin shows one notice on the Plugins screen and does nothing else.
 9. **F9. Settings and states.**
-   - [ ] Given the Settings tab (WooCommerce → Quotes → Settings), then it holds: button on all products or only quote-only; quote page; default expiry days; retention months; shop email override. Defaults work with no change.
+   - [ ] Given the Settings tab (WooCommerce → Quotes → Settings), then it holds: the Add to quote button on quote-only products or on every product; quote page; "Quotes are valid for" (days); "Delete quote requests after" (months of no change); "Send new requests to" (the store address, blank for the admin email); "Keep data when the plugin is deleted"; and reminder days (F11). Defaults work with no change.
    - [ ] Given any state in F1 to F8, then text a screen reader can follow is shown, and no meaning is colour-only (status has a word).
 10. **F10. Print or save the quote (v0.2).** Shopper or shop manager prints the quote; the browser's "Save as PDF" makes the file.
    - [ ] Given a valid accept link, then the page has a "Print or save this quote" button that opens the browser's print dialog; the printed page shows the store name, quote number, lines, quoted prices, tax note, shipping amount, store note and expiry date, and hides the address form and buttons.
@@ -351,8 +351,8 @@ v0.2 edge cases: quote re-sent after a reminder; expiry changed after a reminder
 - **Install:** creates two tables and one daily event; adds a "Request a quote" page (with the quote page block) when a product or category is first saved as quote-only in the admin and no published quote page is chosen; nothing is created by default (provisional, #31).
 - **Upgrade:** v0.1 has no earlier release. Table changes go through CORE C12 versioned, idempotent migrations; a failed migration leaves the old version running and says so on our screen.
 - **Upgrade to v0.2:** adds the nullable `reminded` column through a C12 migration; no row is rewritten, and a site that has not migrated yet keeps working with reminders off.
-- **Deactivate:** removes the daily event; buttons disappear; quotes, orders and links remain; links show "not available" until reactivated; expired quote orders stay pending until then.
-- **Uninstall:** removes both tables, `perfquote_settings`, flag meta and transients; with "keep data" ticked it removes nothing. Orders created from quotes stay (they are the store's records) and keep their meta.
+- **Deactivate:** removes the daily event; the Add to quote button, the quote page, print and the accept links stop working until reactivated (an emailed link opens the quote page with no quote on it, not the "no longer available" message); quotes, orders and tokens remain. While inactive, the expiry checks and the daily job do not run, so an unpaid order of an expired quote can still be paid. This is a known gap against §6.4, recorded in the PR for #125 for Mike to decide.
+- **Uninstall:** removes both tables, `perfquote_settings`, `perfquote_db_version`, `perfquote_state`, the `_perfquote_only` flag meta, the `perfquote_` transients and the daily event; with "keep data" ticked it removes nothing else. Orders created from quotes stay (they are the store's records) and keep their `_perfquote_*` meta. The "Request a quote" page and the store's email settings (`woocommerce_perfquote_*_settings`) are not removed; the page's block and shortcode then do nothing, so the store can delete the page. See `docs/ROLLBACK.md`.
 
 ## 15. Open questions
 
