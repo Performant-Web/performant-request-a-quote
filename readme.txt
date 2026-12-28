@@ -3,6 +3,9 @@ Tags: request a quote, quote, woocommerce, b2b, wholesale
 Requires at least: 6.8
 Tested up to: 7.2
 Requires PHP: 8.0
+Requires Plugins: woocommerce
+WC requires at least: 11.2
+WC tested up to: 11.4.1
 Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -49,6 +52,7 @@ The plugin sends nothing to outside services. Quote emails go only to the shoppe
 * Quote page: a block and a `[perfquote_page]` shortcode with the shopper's list (names and images from WooCommerce's Store API, quantities, Remove) and the request form; works without JavaScript for one product (`?product=ID`); a product that was made draft or private or moved to the trash shows "This product is no longer available." instead. A "Request a quote" page is made the first time a product or category is saved as quote-only.
 * Emails: "New quote request" to the store and "Your quote" to the shopper, as WooCommerce emails (WooCommerce → Settings → Emails; templates can be overridden by the theme). A failed send is recorded on the quote as "Email not sent".
 * Quote to order: a Sent quote becomes one pending WooCommerce order at the quoted prices, with tax and shipping worked out by WooCommerce; accepting twice gives one order.
+* Expiry: an expired quote can't be accepted or paid, from its link or its order-pay page. The daily check cancels the unpaid order of an accepted quote that has expired, which puts its stock back, and marks the quote Expired (or Paid if the order was paid).
 * Accept page: the emailed link shows the quote's lines, quoted prices, the store's note and the expiry date on the quote page; the shopper enters their address, presses "Accept and continue" and pays on WooCommerce's order-pay page. A wrong, expired, declined or closed link shows "This quote is no longer available." The page is never cached, indexed or sent as a referrer.
 * WooCommerce → Quotes: the list of quote requests (number, date, name, email, total, status, expiry), filtered by status, searched by name, email or number, 20 per page, newest first. A quote whose email failed shows "Email not sent". With no quotes yet, the screen says where the Add to quote button appears. Only users who can manage WooCommerce can open it.
 * Quote editor: each line shows the current shop price for reference and a quoted price; add an optional fixed shipping amount, a note to the customer and a Valid until date (default from the expiry setting). Save, Send quote (Send again on a Sent quote, which makes the earlier link stop working), Decline or Close. A missing or negative price, a past date, a missing quote page or a deleted product is refused with a notice naming the field. Accepted, paid, declined, closed and expired quotes are read-only.
