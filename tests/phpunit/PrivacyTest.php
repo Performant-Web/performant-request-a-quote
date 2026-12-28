@@ -168,6 +168,27 @@ class PrivacyTest extends WP_UnitTestCase {
 		$this->assertTrue( $again['done'] );
 	}
 
+	public function test_export_and_erase_find_a_plus_tagged_mixed_case_quote_and_not_the_untagged_address() {
+		$tagged   = $this->quote( 'Ann.Lee+Quotes@Example.com', 'Ann Lee' );
+		$untagged = $this->quote( 'ann.lee@example.com', 'Ann Plain' );
+
+		$export = $this->handlers->export( 'ann.lee+quotes@example.com', 1 );
+		$this->assertSame( array( 'perfquote-quote-' . $tagged ), array_column( $export['data'], 'item_id' ) );
+		$this->assertSame( 'Ann.Lee+Quotes@Example.com', $this->value( $export['data'][0], 'Email' ) );
+
+		$plain = $this->handlers->export( 'ann.lee@example.com', 1 );
+		$this->assertSame( array( 'perfquote-quote-' . $untagged ), array_column( $plain['data'], 'item_id' ) );
+
+		$tokens = new TokenService( $this->repository );
+		$token  = $tokens->issue( $tagged );
+		$this->assertIsString( $token );
+
+		$this->handlers->erase( 'ANN.LEE+QUOTES@example.com', 1 );
+		$this->assertSame( wp_privacy_anonymize_data( 'email' ), $this->repository->get( $tagged )['email'] );
+		$this->assertNull( $tokens->find( $token ) );
+		$this->assertSame( 'ann.lee@example.com', $this->repository->get( $untagged )['email'] );
+	}
+
 	public function test_erase_leaves_orders_alone() {
 		StoreFixture::require_woocommerce( $this );
 		$order = wc_create_order();
