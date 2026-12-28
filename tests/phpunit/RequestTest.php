@@ -179,6 +179,34 @@ class RequestTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->created );
 	}
 
+	public function test_a_plus_tagged_mixed_case_email_is_stored_as_given_and_shares_its_rate_limit_key() {
+		$mixed = 'Ann.Lee+Quotes@Example.com';
+		$this->assertSame( 'sent', $this->handler()->handle( $this->input( array( 'email' => $mixed ) ), '' )['status'] );
+		$this->assertSame( $mixed, ( new Repository() )->get( $this->created[0] )['email'] );
+
+		$guard = new SpamGuard();
+		$this->assertTrue( $guard->seen( 'ann.lee+quotes@example.com' ), 'lowercase tagged address shares the key' );
+		$this->assertFalse( $guard->seen( 'ann.lee+other@example.com' ), 'a different tag is a different key' );
+
+		for ( $i = 1; $i < SpamGuard::LIMIT; $i++ ) {
+			$guard->record( 'ann.lee+quotes@example.com', '' );
+		}
+		$same      = $this->input(
+			array(
+				'email' => $mixed,
+				'note'  => 'Another note',
+			)
+		);
+		$other_tag = $this->input(
+			array(
+				'email' => 'ann.lee+other@example.com',
+				'note'  => 'Another note',
+			)
+		);
+		$this->assertSame( 'refused', $this->handler()->handle( $same, '' )['status'], 'same key, at the limit' );
+		$this->assertSame( 'sent', $this->handler()->handle( $other_tag, '' )['status'], 'different tag' );
+	}
+
 	public function test_long_note_and_too_many_lines_are_invalid() {
 		$result = $this->handler()->handle( $this->input( array( 'note' => str_repeat( 'a', 2001 ) ) ), '' );
 		$this->assertSame( 'invalid', $result['status'] );

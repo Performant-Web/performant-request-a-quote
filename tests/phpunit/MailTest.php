@@ -54,11 +54,11 @@ class MailTest extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
-	private function quote(): int {
+	private function quote( string $email = 'ada@example.com' ): int {
 		$id = ( new Repository() )->create(
 			array(
 				'name'            => 'Ada Lovelace',
-				'email'           => 'ada@example.com',
+				'email'           => $email,
 				'note'            => self::NOTE,
 				'store_note'      => self::NOTE,
 				'currency'        => 'EUR',
@@ -147,6 +147,24 @@ class MailTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'This quote is valid until ' . $expected_date . '.', $body );
 		$this->assertStringContainsString( 'View and accept your quote', $body );
 		$this->assertStringContainsString( esc_url( self::ACCEPT ), $body );
+	}
+
+	public function test_a_plus_tagged_mixed_case_address_is_the_exact_recipient_and_reply_to() {
+		Settings::save( array( 'shop_email' => 'store@example.com' ) );
+		$address = 'Ann.Lee+Quotes@Example.com';
+		$id      = $this->quote( $address );
+
+		do_action( 'perfquote_quote_sent', $id, self::ACCEPT );
+		$sent = $this->sent();
+		$this->assertCount( 1, $sent );
+		$this->assertSame( array( array( $address, '' ) ), $sent[0]['to'] );
+
+		reset_phpmailer_instance();
+		do_action( 'perfquote_request_created', $id );
+		$sent = $this->sent();
+		$this->assertCount( 1, $sent );
+		$this->assertSame( array( array( 'store@example.com', '' ) ), $sent[0]['to'] );
+		$this->assertStringContainsString( '<' . $address . '>', $sent[0]['header'] );
 	}
 
 	public function test_a_document_attachment_leaves_the_recipients_unchanged() {
