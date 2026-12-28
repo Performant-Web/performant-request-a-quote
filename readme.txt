@@ -36,16 +36,13 @@ The plugin sends nothing to outside services. Quote emails go only to the shoppe
 
 == Changelog ==
 
-= 0.2.0 =
-* In development.
+= 0.1.0 =
 * Print view of a quote on the accept page ("Print or save this quote") and Print from the quote editor for users who can manage WooCommerce; print styles hide the buttons.
 * Filter `perfquote_quote_document_data` hands the quote's data to a PDF plugin, which may return a file to attach to the "Your quote" email.
 * Settings: Reminder days before expiry (0 to 30, default 3).
 * Expiry reminder: one WooCommerce email per quote version to the shopper, sent once a day, 200 per run; only for a sent quote, or an accepted one whose order is still unpaid.
 * Release checks: the docs folder (maintainer runbook) is left out of the plugin zip; table names in the install and uninstall SQL are escaped.
 
-= 0.1.0 =
-* In development.
 * Quotes screen: a notice at the top of every tab for a failed table install or update (with the error), missing tables, and a store at the 20,000-quote cap that is refusing requests; each says what happened and how to fix it.
 * Quote-only products and categories: price and Add to cart hidden, purchase blocked in the cart and the Store API.
 * Settings: one stored option with the defaults from the spec, checked on save; expiry and retention filters for developers.
