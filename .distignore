@@ -41,3 +41,6 @@ docker
 _factory/
 .env
 .env.*
+
+# Maintainer notes (the rollback runbook), not for the wordpress.org zip.
+docs
