@@ -10,6 +10,7 @@ namespace Performant\RequestAQuote\Tests;
 use Performant\RequestAQuote\Admin\QuotesScreen;
 use Performant\RequestAQuote\Lifecycle;
 use Performant\RequestAQuote\Quote\Repository;
+use Performant\RequestAQuote\Quote\Status;
 use Performant\RequestAQuote\Settings;
 use Performant\RequestAQuote\Tests\Fixtures\QuoteFixture;
 use WP_UnitTestCase;
@@ -186,6 +187,171 @@ class QuotesScreenTest extends WP_UnitTestCase {
 		$before = $wpdb->num_queries;
 		$this->render();
 		$this->assertLessThanOrEqual( 25, $wpdb->num_queries - $before );
+	}
+
+	/**
+	 * The list's claims (counts, views, totals, dashes, the failed-email flag, search) against values read straight
+	 * from the tables, so a wrong query in the screen cannot pass by reusing the same query here (QUALITY §9).
+	 */
+	public function test_list_matches_the_database() {
+		if ( ! function_exists( 'wc_price' ) ) {
+			$this->markTestSkipped( 'Needs WooCommerce for wc_price().' );
+		}
+		$ids  = $this->seed_known_store();
+		$html = $this->render();
+
+		$this->assert_views_match_the_database( $html );
+		$this->assertSame( $this->emails_in_database(), $this->sorted( $this->emails_listed( $html ) ) );
+		$this->assertSame( 1, substr_count( $html, '>Email not sent</span>' ) );
+		$this->assertSame( $this->count_in_database_like( 'Email not sent%' ), substr_count( $html, '>Email not sent</span>' ) );
+		$this->assertStringContainsString( $this->money( 37.3 ), $html );
+
+		$priced = $this->render( array( 's' => 'd-sent-priced@example.com' ) );
+		$this->assertSame( array( 'd-sent-priced@example.com' ), $this->emails_listed( $priced ) );
+		$this->assertEqualsWithDelta( 37.3, $this->expected_total( $ids['priced'] ), 0.001 );
+		$this->assertStringContainsString( $this->money( 37.3 ), $priced );
+
+		$unpriced = $this->render( array( 's' => 'b-new-unpriced@example.com' ) );
+		$this->assertSame( array( 'b-new-unpriced@example.com' ), $this->emails_listed( $unpriced ) );
+		$this->assertNull( $this->expected_total( $ids['unpriced'] ) );
+		$this->assertSame( 1, preg_match( '/column-total[\'"][^>]*>\s*—/u', $unpriced ) );
+
+		$failed = $this->render( array( 's' => 'c-new-failed@example.com' ) );
+		$this->assertStringContainsString( '>Email not sent</span>', $failed );
+	}
+
+	/**
+	 * Three New (one unpriced, one email not sent), two Sent (one priced from two lines of different quantities),
+	 * one Accepted, all through the plugin's own API.
+	 *
+	 * @return array<string,int> Quote ids by role.
+	 */
+	private function seed_known_store(): array {
+		$ids = array(
+			'plain'    => $this->repository->create( $this->shopper( 'A New', 'a-new@example.com' ), array() ),
+			'unpriced' => $this->repository->create( $this->shopper( 'B New', 'b-new-unpriced@example.com' ), array( $this->unpriced_line( 1 ) ) ),
+			'failed'   => $this->repository->create( $this->shopper( 'C New', 'c-new-failed@example.com' ), array() ),
+			'priced'   => $this->repository->create( $this->shopper( 'D Sent', 'd-sent-priced@example.com' ), array( $this->priced_line( 2, '12.50' ), $this->priced_line( 3, '4.10' ) ) ),
+			'sent'     => $this->repository->create( $this->shopper( 'E Sent', 'e-sent@example.com' ), array() ),
+			'accepted' => $this->repository->create( $this->shopper( 'F Accepted', 'f-accepted@example.com' ), array() ),
+		);
+		$this->repository->update( $ids['failed'], array( 'last_error' => 'Email not sent: Could not instantiate mail function.' ) );
+		foreach ( array( 'priced', 'sent', 'accepted' ) as $role ) {
+			$this->assertTrue( true === Status::move( $ids[ $role ], Status::SENT, Status::STORE ) );
+		}
+		$this->assertTrue( true === Status::move( $ids['accepted'], Status::ACCEPTED, Status::SHOPPER ) );
+		return $ids;
+	}
+
+	private function shopper( string $name, string $email ): array {
+		return array(
+			'name'     => $name,
+			'email'    => $email,
+			'currency' => 'USD',
+		);
+	}
+
+	private function unpriced_line( int $quantity ): array {
+		return array(
+			'product_id' => 1,
+			'quantity'   => $quantity,
+			'name'       => 'B',
+			'unit_price' => null,
+		);
+	}
+
+	/**
+	 * Each status view's count against its own COUNT(*), the All count, and no link for a status with none.
+	 *
+	 * @param string $html The rendered list.
+	 */
+	private function assert_views_match_the_database( string $html ): void {
+		$this->assertStringContainsString( 'All <span class="count">(' . $this->count_in_database() . ')</span>', $html );
+		foreach ( Status::ALL as $status ) {
+			$count = $this->count_in_database( $status );
+			if ( 0 === $count ) {
+				$this->assertStringNotContainsString( 'status=' . $status, $html, $status );
+				continue;
+			}
+			$this->assertStringContainsString( Status::label( $status ) . ' <span class="count">(' . $count . ')</span>', $html, $status );
+		}
+	}
+
+	private function count_in_database( string $status = '' ): int {
+		global $wpdb;
+		$table = Lifecycle::quotes_table();
+		if ( '' === $status ) {
+			return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+		}
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE status = %s", $status ) );
+	}
+
+	private function count_in_database_like( string $pattern ): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Lifecycle::quotes_table() . ' WHERE last_error LIKE %s', $pattern ) );
+	}
+
+	/**
+	 * Every stored email, sorted.
+	 *
+	 * @return string[]
+	 */
+	private function emails_in_database(): array {
+		global $wpdb;
+		return $this->sorted( $wpdb->get_col( 'SELECT email FROM ' . Lifecycle::quotes_table() ) );
+	}
+
+	/**
+	 * The emails the list rows show, sorted.
+	 *
+	 * @param string $html The rendered list.
+	 * @return string[]
+	 */
+	private function emails_listed( string $html ): array {
+		preg_match_all( '/>([^<>\s]+@example\.com)</', $html, $matches );
+		return $this->sorted( $matches[1] );
+	}
+
+	/**
+	 * Values in ascending order.
+	 *
+	 * @param string[] $values Values.
+	 * @return string[]
+	 */
+	private function sorted( array $values ): array {
+		sort( $values );
+		return $values;
+	}
+
+	/**
+	 * The quote's total from its lines, read with a direct SELECT and summed in PHP. Null when a line is unpriced
+	 * or the quote has no lines: the list shows a dash for both.
+	 *
+	 * @param int $quote_id Quote id.
+	 */
+	private function expected_total( int $quote_id ): ?float {
+		global $wpdb;
+		$lines = $wpdb->get_results( $wpdb->prepare( 'SELECT quantity, unit_price FROM ' . Lifecycle::lines_table() . ' WHERE quote_id = %d', $quote_id ), ARRAY_A );
+		if ( ! $lines ) {
+			return null;
+		}
+		$sum = 0.0;
+		foreach ( $lines as $line ) {
+			if ( null === $line['unit_price'] ) {
+				return null;
+			}
+			$sum += (int) $line['quantity'] * (float) $line['unit_price'];
+		}
+		return $sum;
+	}
+
+	/**
+	 * The list's money markup for an amount in USD, as the list renders it.
+	 *
+	 * @param float $amount Amount in USD.
+	 */
+	private function money( float $amount ): string {
+		return wp_kses_post( wc_price( $amount, array( 'currency' => 'USD' ) ) );
 	}
 
 	/**
