@@ -46,6 +46,13 @@ class QuoteDocumentDataTest extends WP_UnitTestCase {
 	 */
 	private $file = '';
 
+	/**
+	 * The stand-in PDF plugin's woocommerce_email_attachments callback, removed in tear_down.
+	 *
+	 * @var callable|null
+	 */
+	private $stand_in = null;
+
 	public function set_up() {
 		parent::set_up();
 		StoreFixture::require_woocommerce( $this );
@@ -60,6 +67,10 @@ class QuoteDocumentDataTest extends WP_UnitTestCase {
 		remove_all_filters( 'perfquote_quote_document_data' );
 		remove_filter( 'pre_wp_mail', array( $this, 'capture' ), 1 );
 		remove_filter( 'pre_http_request', array( $this, 'no_http' ), 10 );
+		if ( null !== $this->stand_in ) {
+			remove_filter( 'woocommerce_email_attachments', $this->stand_in, 10 );
+			$this->stand_in = null;
+		}
 		if ( '' !== $this->file && file_exists( $this->file ) ) {
 			unlink( $this->file );
 		}
@@ -299,6 +310,51 @@ class QuoteDocumentDataTest extends WP_UnitTestCase {
 		$this->assertSame( array( array() ), $this->attachments );
 		$this->assertSame( '', ( new Repository() )->get( $id )['last_error'] ?? '' );
 		$this->assertSame( array(), $this->requests );
+	}
+
+	/**
+	 * SPEC §15.8: a PDF plugin that knows nothing of our filter gets "Your quote" through WooCommerce's attachments filter.
+	 */
+	public function test_a_third_party_attachments_callback_sees_your_quote_and_its_file_is_attached() {
+		list( $id, $url ) = $this->quote();
+		$file             = $this->temp_file();
+		$seen             = array();
+		$this->assertFalse( has_filter( 'perfquote_quote_document_data' ), 'No PDF plugin listens to our filter.' );
+		$this->stand_in = static function ( $attachments, $email_id, $email_object = null ) use ( $file, &$seen ) {
+			$seen[]        = array( $email_id, is_object( $email_object ) ? get_class( $email_object ) : null );
+			$attachments[] = $file;
+			return $attachments;
+		};
+		add_filter( 'woocommerce_email_attachments', $this->stand_in, 10, 4 );
+
+		do_action( 'perfquote_quote_sent', $id, $url );
+
+		// WooCommerce passes null as the email object for this email; a stand-in that decides by that object gets nothing.
+		$this->assertSame( array( array( 'perfquote_quote_ready', null ) ), $seen );
+		$sent = tests_retrieve_phpmailer_instance()->getAttachments();
+		$this->assertCount( 1, $sent );
+		$this->assertSame( $file, $sent[0][0] );
+		$this->assertSame( array( array( $file ) ), $this->attachments );
+	}
+
+	/**
+	 * A stand-in that attaches its file to every email but ours adds nothing to "Your quote".
+	 */
+	public function test_a_third_party_callback_that_attaches_for_another_email_adds_nothing_to_your_quote() {
+		list( $id, $url ) = $this->quote();
+		$file             = $this->temp_file();
+		$this->stand_in   = static function ( $attachments, $email_id ) use ( $file ) {
+			if ( 'perfquote_quote_ready' !== $email_id ) {
+				$attachments[] = $file;
+			}
+			return $attachments;
+		};
+		add_filter( 'woocommerce_email_attachments', $this->stand_in, 10, 4 );
+
+		do_action( 'perfquote_quote_sent', $id, $url );
+
+		$this->assertSame( array( array() ), $this->attachments );
+		$this->assertSame( array(), tests_retrieve_phpmailer_instance()->getAttachments() );
 	}
 
 	public function test_with_no_callback_the_email_is_unchanged_and_no_data_is_built() {
