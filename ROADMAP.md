@@ -13,6 +13,6 @@
 4. `Mail\ExpiryReminders` and `Mail\ReminderEmail` with their tests, then `reminder.spec`.
 5. SPEC §15.8 to §15.10 checks with the real PDF plugin, and the readme and changelog for v0.2.
 
-Waiting for Mike, not planned: a PDF file made by us, "my quotes", negotiation, role-based prices (see the pull request that added v0.2).
+Decided 2026-12-30, not planned: a PDF file made by us (not doing), negotiation (not doing; a Pro candidate), role-based prices (not here; Performant Wholesale Prices). "My quotes": not now, revisit after feedback from the first users.
 
 **Next:** feedback from the first users, then the **later** rows of the parity table, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).

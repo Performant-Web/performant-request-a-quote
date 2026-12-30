@@ -70,7 +70,10 @@ Public facts from the WordPress.org plugin API, fetched 2026-12-25. The plugin p
 | Negotiation thread, expiry reminders, role-based prices | Not in v0.1 | none |
 | Quote as PDF (the shopper keeps or prints a copy) | **v0.2**, as a print view of the quote that any browser saves as PDF, plus a hook for PDF plugins; no PDF library | F10 |
 | Expiry reminders | **v0.2**, one reminder email before expiry | F11 |
-| "My quotes" for logged-in customers, negotiation thread, role-based prices | Not in v0.2: each needs a decision from Mike (§7, v0.2 list) | none |
+| A PDF file made by us | **Not doing**: the print view (F10) and the PDF-plugin hook cover it; a library adds weight and upkeep | none |
+| "My quotes" for logged-in customers | **Not now**: revisit after feedback from the first users; needs a change to §6.6 and to the exporter and eraser (F7) first | none |
+| Negotiation thread | **Not doing**: the store replies by email as it does today; a Pro candidate | none |
+| Role-based prices | **Not doing here**: the job of the sibling plugin Performant Wholesale Prices | none |
 
 Their free version's full feature list was not read: rows may be added after §15.1.
 
@@ -119,7 +122,7 @@ Everything below is free and complete: the free tier does the whole job from req
 | Quote PDF, "my quotes", expiry reminders, negotiation, role prices | no, later |
 | Quote request through the block cart ("request quote instead of checkout") | no |
 
-**Not doing (v1), and why:** no accounts in v0.1; no payment code (WooCommerce does it); no back-and-forth messages (the store replies by email as it does today); no price rules (the store types prices); no CAPTCHA service (privacy).
+**Not doing (v1), and why:** no accounts in v0.1; no payment code (WooCommerce does it); no back-and-forth messages (the store replies by email as it does today); no price rules (the store types prices); no PDF file made by us (no PDF library); no negotiation thread; no role-based prices (Performant Wholesale Prices); no CAPTCHA service (privacy).
 
 **v0.2** (built from the later items above; free, complete, and still inside §6):
 
@@ -128,7 +131,7 @@ Everything below is free and complete: the free tier does the whole job from req
 | Print view of a quote on the accept page and in the editor; the browser saves it as PDF; a filter hands the quote's data to a PDF plugin (F10) | **v0.2**, yes |
 | One reminder email before a quote or its unpaid order expires, to the quote's email only; a setting for the days, 0 turns it off (F11) | **v0.2**, yes |
 
-**Not in v0.2, waiting for Mike** (each is listed in the pull request under "Decisions for Mike", and none is written into the features): a PDF file made by us (needs a library, a new dependency); "my quotes" for logged-in customers (links a quote to an account, which is new personal data, and shows a quote without its link, against §6.6); a negotiation thread (new free-text personal data and a new kind of email); role-based prices (price rules, and they need accounts). Pro candidates stay where they are.
+**Decided for v0.2 (Mike, 2026-12-30; nothing here is built):** a PDF file made by us: not doing (the print view in F10 and `perfquote_quote_document_data` already cover it, and a PDF library is a new dependency). "My quotes" for logged-in customers: not now; revisit after feedback from the first users, and change §6.6 and the exporter and eraser (F7) first if it is ever built. Negotiation thread: not doing (new free-text personal data and a new kind of email); a Pro candidate. Role-based prices: not doing here; Performant Wholesale Prices does it. Pro candidates stay where they are.
 
 ## 8. User flows and acceptance criteria
 
