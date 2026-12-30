@@ -1,4 +1,5 @@
 === Performant Request a Quote ===
+Contributors: performantweb
 Tags: request a quote, quote, woocommerce, b2b, wholesale
 Requires at least: 6.8
 Tested up to: 7.2
