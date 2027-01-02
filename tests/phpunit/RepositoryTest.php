@@ -65,21 +65,6 @@ class RepositoryTest extends WP_UnitTestCase {
 		}
 	}
 
-	/**
-	 * Whether a table exists right now (SHOW TABLES is not rewritten by the test base).
-	 *
-	 * @param string $table Full table name.
-	 * @return int 1 or 0.
-	 */
-	private function table_exists( string $table ): int {
-		global $wpdb;
-		$suppressed = $wpdb->suppress_errors( true );
-		$wpdb->get_var( "SELECT 1 FROM {$table} LIMIT 1" );
-		$exists = '' === $wpdb->last_error ? 1 : 0;
-		$wpdb->suppress_errors( $suppressed );
-		return $exists;
-	}
-
 	private function line_count( int $quote_id ): int {
 		global $wpdb;
 		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Lifecycle::lines_table() . ' WHERE quote_id = %d', $quote_id ) );
@@ -363,10 +348,13 @@ class RepositoryTest extends WP_UnitTestCase {
 		global $wpdb;
 		$shown   = $wpdb->show_errors( true );
 		$table   = Lifecycle::quotes_table();
-		$scratch = $table . '_scratch';
-		// RENAME, not DROP: the test base rewrites DROP TABLE, so the real table may survive it.
-		$wpdb->query( "RENAME TABLE {$table} TO {$scratch}" );
-		$this->assertSame( 0, $this->table_exists( $table ), 'The table must really be gone for this test.' );
+		$missing = $table . '_missing';
+		// Point every query at a table that does not exist, instead of renaming the real one: the test base makes our
+		// tables TEMPORARY, and MySQL, unlike MariaDB, refuses to RENAME a temporary table.
+		$point_away = static function ( $sql ) use ( $table, $missing ) {
+			return str_replace( $table, $missing, $sql );
+		};
+		add_filter( 'query', $point_away );
 
 		try {
 			$this->assertSame(
@@ -382,12 +370,10 @@ class RepositoryTest extends WP_UnitTestCase {
 			$this->assertTrue( $wpdb->show_errors );
 			$this->assertFalse( $wpdb->suppress_errors );
 		} finally {
+			remove_filter( 'query', $point_away );
 			$wpdb->show_errors( $shown );
-			$wpdb->query( "RENAME TABLE {$scratch} TO {$table}" );
-			$rename_error = $wpdb->last_error;
 		}
-		$this->assertSame( '', $rename_error, 'Renaming the table back failed.' );
-		$this->assertSame( 1, $this->table_exists( Lifecycle::quotes_table() ), 'The table must be back for the next test.' );
+		$this->assertSame( 0, $this->repository->count(), 'The real table must be reachable again after the test.' );
 	}
 
 	public function test_compare_and_set_status_refuses_a_stale_from_and_changes_nothing() {
