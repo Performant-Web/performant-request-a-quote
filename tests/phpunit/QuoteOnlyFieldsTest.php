@@ -176,7 +176,7 @@ class QuoteOnlyFieldsTest extends WP_UnitTestCase {
 			'woocommerce_meta_nonce' => $nonce,
 		);
 		// WooCommerce sets a static guard once per request; a fresh request would not have it set.
-		$guard = new \ReflectionProperty( \WC_Admin_Meta_Boxes::class, 'saved_meta_boxes' );
+		$guard = perfquote_accessible( new \ReflectionProperty( \WC_Admin_Meta_Boxes::class, 'saved_meta_boxes' ) );
 		$guard->setValue( null, false );
 		do_action( 'save_post', $id, get_post( $id ), true );
 	}

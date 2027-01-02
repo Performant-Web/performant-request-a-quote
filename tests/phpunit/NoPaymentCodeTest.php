@@ -148,10 +148,10 @@ class NoPaymentCodeTest extends WP_UnitTestCase {
 	 */
 	private function reflect( $callback ) {
 		if ( is_array( $callback ) ) {
-			return new ReflectionMethod( $callback[0], $callback[1] );
+			return perfquote_accessible( new ReflectionMethod( $callback[0], $callback[1] ) );
 		}
 		if ( is_string( $callback ) && false !== strpos( $callback, '::' ) ) {
-			return new ReflectionMethod( $callback );
+			return perfquote_accessible( new ReflectionMethod( $callback ) );
 		}
 		return new ReflectionFunction( $callback );
 	}

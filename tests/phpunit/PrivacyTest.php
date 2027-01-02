@@ -228,8 +228,7 @@ class PrivacyTest extends WP_UnitTestCase {
 		array_pop( $GLOBALS['wp_current_filter'] );
 		set_current_screen( 'front' );
 
-		$content = new \ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' );
-		$content->setAccessible( true );
+		$content = perfquote_accessible( new \ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' ) );
 		$plugins = array_column( (array) $content->getValue(), 'policy_text', 'plugin_name' );
 		$this->assertArrayHasKey( 'Performant Request a Quote', $plugins );
 		$this->assertStringContainsString( '24 months', $plugins['Performant Request a Quote'] );
